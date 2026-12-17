@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.0.2 (Animations, Patrols, Ghost Replay, Subtitles & Touch Fix)
+ * KLM Esports | Version 2.0.5 (GLSL Sky Shader, Sun, Sunlight & Shadow Camera Restored)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +22,16 @@ const hemiLight = new THREE.HemisphereLight(0xfff6e5, 0x694228, 0.85);
 scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.15);
 sunLight.position.set(48, 72, 42);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.near = 8;
+sunLight.shadow.camera.far = 160;
+const _sd = 58;
+sunLight.shadow.camera.left = -_sd;
+sunLight.shadow.camera.right = _sd;
+sunLight.shadow.camera.top = _sd;
+sunLight.shadow.camera.bottom = -_sd;
 scene.add(sunLight);
 
 let season = 1, CHAPTERS = S1, currentChapterIdx = 0;
@@ -53,10 +63,18 @@ function applyMood() {
     sky = new THREE.Mesh(
       new THREE.SphereGeometry(350, 24, 16),
       new THREE.ShaderMaterial({
-        side: THREE.BackSide, depthWrite: false,
+        side: THREE.BackSide,
+        depthWrite: false,
         uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } },
         vertexShader: "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: "uniform vec3 top,low;varying vec3 p;void main(){float y=max(normalize(p).y,0.);gl_FragColor=vec4(mix(low,top,pow(y,.65)),1.);}"
+        fragmentShader: `uniform vec3 top,low; varying vec3 p;
+          float h(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
+          float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+          void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(low,top,pow(y,.6));
+          vec2 v=d.xz/(y+.18)*2.2;float f=.55*n(v)+.28*n(v*2.3)+.17*n(v*5.1);
+          c=mix(c,mix(low,vec3(1.),.65),smoothstep(.5,.8,f)*smoothstep(0.,.2,y));
+          float s=max(dot(d,normalize(vec3(48.,72.,42.))),0.);c+=vec3(1.,.85,.55)*(pow(s,600.)*1.5+pow(s,12.)*.22);
+          gl_FragColor=vec4(c,1.);}`
       })
     );
     scene.add(sky);
@@ -66,19 +84,48 @@ function applyMood() {
   scene.fog.color.set(low);
   sunLight.color.set(sun);
   sunLight.intensity = power;
+  hemiLight.intensity = 0.8;
   renderer.shadowMap.needsUpdate = true;
 }
 
 function applyGraphicsSettings() {
-  const q = gfxSettings.quality;
   const dpr = window.devicePixelRatio || 1;
-  const scale = q === "supersmooth" ? 0.58 : q === "smooth" ? 0.72 : q === "balanced" ? Math.min(dpr, 0.95) : q === "hd" ? Math.min(dpr, 1.25) : Math.min(dpr, 1.6);
-  renderer.setPixelRatio(scale);
+  const q = gfxSettings.quality;
+  let pixelScale = 1.0, fogDensity = 0.0068, shadowMapSize = 1024;
+  if (q === "supersmooth") { pixelScale = 0.58; fogDensity = 0.011; shadowMapSize = 512; }
+  else if (q === "smooth") { pixelScale = 0.72; fogDensity = 0.009; shadowMapSize = 512; }
+  else if (q === "balanced") { pixelScale = Math.min(dpr, 0.95); fogDensity = 0.0068; shadowMapSize = 1024; }
+  else if (q === "hd") { pixelScale = Math.min(dpr, 1.25); fogDensity = 0.0055; shadowMapSize = 1024; }
+  else if (q === "hdr") { pixelScale = Math.min(dpr, 1.65); fogDensity = 0.0045; shadowMapSize = 2048; }
+
+  const high = (q === "hd" || q === "hdr");
+  const allowRoomLights = (q === "balanced" || q === "hd" || q === "hdr");
+  if (typeof roomLights !== "undefined") {
+    roomLights.forEach((set) => {
+      set.lights.forEach((l) => { l.visible = allowRoomLights && set.on; });
+    });
+  }
+  renderer.setPixelRatio(pixelScale);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = high ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  renderer.toneMappingExposure = q === "hdr" ? 1.18 : 1.05;
+  if (scene.fog) scene.fog.density = fogDensity;
+
   const shOn = gfxSettings.shadows === "on";
   renderer.shadowMap.enabled = shOn;
+  renderer.shadowMap.type = high ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
   sunLight.castShadow = shOn;
+  sunLight.shadow.bias = -0.00025;
+  sunLight.shadow.normalBias = 0.025;
+  if (shOn && sunLight.shadow.mapSize.width !== shadowMapSize) {
+    sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+  }
   renderer.shadowMap.needsUpdate = true;
+
+  if (typeof detail !== "undefined") detail.forEach((m) => { m.visible = high; });
+  canvas.style.filter = q === "hdr" ? "saturate(1.12) contrast(1.05)" : "none";
+
   $("gfx-desc-tag").textContent = q.toUpperCase();
   $("fps-desc-tag").textContent = gfxSettings.fps >= 120 ? "Extreme" : gfxSettings.fps + " FPS";
   document.querySelectorAll("#gfx-quality-row .seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.val === q));
