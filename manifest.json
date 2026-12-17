@@ -1,0 +1,11 @@
+{
+  "name": "CIRCUIT BREAK: GPTC PUNALUR",
+  "short_name": "Circuit Break",
+  "description": "KLM Esports 3D Campus Thriller at Government Polytechnic College, Punalur",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c0906",
+  "theme_color": "#e0a030",
+  "icons": []
+}

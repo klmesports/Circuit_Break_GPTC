@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0c0906">
+  <title>CIRCUIT BREAK: GPTC PUNALUR | KLM Esports</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+Malayalam:wght@500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div class="vignette"></div>
+
+  <!-- 1. Portrait Launch Screen -->
+  <div id="launch-screen" class="overlay-screen">
+    <div class="launch-card">
+      <div class="klm-badge">KLM ESPORTS</div>
+      <div class="game-title">CIRCUIT BREAK</div>
+      <div class="game-subtitle">ഗവൺമെന്റ് പോളിടെക്നിക് കോളേജ്, പുനലൂർ<br>3D ക്യാമ്പസ് ത്രില്ലർ &bull; v2.0.0</div>
+      <button id="btn-launch-game" class="btn-launch">LAUNCH</button>
+      <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">
+        ടാപ്പ് ചെയ്യുമ്പോൾ ഫുൾ സ്ക്രീൻ ലാൻഡ്സ്കേപ്പിൽ തുറക്കും
+      </div>
+    </div>
+  </div>
+
+  <!-- Portrait Lock Guard (post-launch fallback) -->
+  <div id="portrait-warning">
+    <div class="rotate-icon"></div>
+    <div class="game-title" style="font-size:24px;">ഫോൺ വിലങ്ങനെ തിരിക്കുക</div>
+    <p style="color:var(--text-muted); margin-top:8px; max-width:300px;">
+      ഗെയിം കളിക്കുന്നതിനായി ദയവായി ഫോൺ ലാൻഡ്സ്കേപ്പ് (Landscape) മോഡിലേക്ക് തിരിക്കുക.
+    </p>
+  </div>
+
+  <!-- 2. BGMI-Style Full-Screen Loading & Resource Screen -->
+  <div id="preloader-screen" class="overlay-screen hidden">
+    <div class="loading-top">
+      <div class="klm-badge">KLM ESPORTS</div>
+      <span style="font-size:12px; color:var(--text-muted);">v2.0.0</span>
+    </div>
+    <div class="loading-center">
+      <div class="game-title">CIRCUIT BREAK: GPTC PUNALUR</div>
+      <div class="game-subtitle">Varenga-Style Campus Edition &bull; S6 Electronics</div>
+    </div>
+    <div class="loading-bottom">
+      <div id="loader-tip" class="loading-tip">ടിപ്പ്: അധ്യാപകരുടെ കണ്ണുവെട്ടിക്കാൻ C ബട്ടൺ അമർത്തി കുനിഞ്ഞു നടക്കുക.</div>
+      <div class="loader-track">
+        <div id="loader-fill" class="loader-fill"></div>
+      </div>
+      <div class="loader-meta">
+        <span id="loader-status">Checking resources...</span>
+        <span id="loader-size">0.0 MB</span>
+        <span id="loader-pct">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guest Lock Overlay -->
+  <div id="guest-lock-screen" class="overlay-screen hidden" style="z-index:850;">
+    <div class="modal-card">
+      <div class="klm-badge">KLM ESPORTS ലോഗിൻ ആവശ്യമാണ്</div>
+      <div class="game-title" style="font-size:26px; margin:10px 0;">കളിക്കാൻ ലോഗിൻ ചെയ്യുക</div>
+      <p style="font-size:15px; color:var(--text-light); line-height:1.5; margin-bottom:14px;">
+        ഗെയിം കളിക്കുന്നതിനും നിങ്ങളുടെ സ്കോർ ലീഡർബോർഡിൽ രേഖപ്പെടുത്തുന്നതിനും KLM Esports-ൽ ലോഗിൻ ചെയ്യേണ്ടതുണ്ട്.
+      </p>
+    </div>
+  </div>
+
+  <!-- 3. 3D Lobby Screen -->
+  <div id="lobby-screen" class="hidden">
+    <div class="lobby-top">
+      <div class="profile-pill">
+        <span style="font-size:9px; color:var(--text-muted);">PLAYER PROFILE</span>
+        <span id="lobby-player-name" style="font-size:15px; font-weight:800; color:var(--gold-bright);">കളിക്കാരൻ</span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-outline" id="btn-lobby-settings">⚙️ Settings</button>
+        <button class="btn-outline" id="btn-lobby-graphics">🎮 Graphics</button>
+        <button class="btn-outline board-open">🏆 Leaderboard</button>
+      </div>
+    </div>
+    <div class="lobby-bottom">
+      <div id="lobby-chars"></div>
+      <div id="season-row" style="display:flex; gap:6px; justify-content:center;">
+        <button data-s="1">S1</button>
+        <button data-s="2">S2</button>
+        <button data-s="3">S3</button>
+        <button data-s="4">S4</button>
+        <button data-s="5">S5</button>
+      </div>
+      <button id="btn-lobby-start">START MISSION</button>
+    </div>
+  </div>
+
+  <!-- Settings / Graphics / Storage Modal -->
+  <div id="graphics-modal" class="overlay-screen hidden" style="z-index:650;">
+    <div class="modal-card">
+      <div class="klm-badge">KLM ESPORTS &bull; GAME MENU</div>
+      <div class="modal-tabs" style="margin-top:10px;">
+        <button class="modal-tab-btn active" id="tab-btn-settings">⚙️ Settings</button>
+        <button class="modal-tab-btn" id="tab-btn-graphics">🎮 Graphics</button>
+        <button class="modal-tab-btn" id="tab-btn-storage">💾 Storage</button>
+      </div>
+
+      <!-- Tab 1: Settings -->
+      <div id="tab-pane-settings">
+        <div class="settings-group">
+          <div class="settings-label"><span>ശബ്ദ വായന (Voice)</span></div>
+          <div class="pill-row two-col">
+            <button id="btn-voice-toggle" class="seg-btn selected">ഓൺ (ON)</button>
+            <button id="btn-voice-off" class="seg-btn">ഓഫ് (OFF)</button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-label"><span>ടച്ച് കൺട്രോളുകൾ</span></div>
+          <div class="pill-row" style="grid-template-columns: repeat(3, 1fr);" id="touch-mode-row">
+            <button class="seg-btn selected" data-touch="AUTO">Auto</button>
+            <button class="seg-btn" data-touch="ON">On</button>
+            <button class="seg-btn" data-touch="OFF">Off</button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-label"><span>ക്യാമറ വ്യൂ</span></div>
+          <div class="pill-row two-col" id="cam-mode-row">
+            <button class="seg-btn selected" data-cam="3RD">TPP (3RD)</button>
+            <button class="seg-btn" data-cam="1ST">FPP (1ST)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Graphics -->
+      <div id="tab-pane-graphics" class="hidden">
+        <div class="settings-group">
+          <div class="settings-label">
+            <span>ഗ്രാഫിക്സ് ക്വാളിറ്റി</span>
+            <span id="gfx-desc-tag" style="color:var(--success);">Smooth</span>
+          </div>
+          <div class="pill-row" id="gfx-quality-row" style="grid-template-columns: repeat(5, 1fr);">
+            <button class="seg-btn" data-val="supersmooth">Super</button>
+            <button class="seg-btn selected" data-val="smooth">Smooth</button>
+            <button class="seg-btn" data-val="balanced">Balanced</button>
+            <button class="seg-btn" data-val="hd">HD</button>
+            <button class="seg-btn" data-val="hdr">HDR</button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-label">
+            <span>ഫ്രെയിം റേറ്റ് (FPS)</span>
+            <span id="fps-desc-tag">60 FPS</span>
+          </div>
+          <div class="pill-row" id="fps-limit-row">
+            <button class="seg-btn" data-val="30">30 FPS</button>
+            <button class="seg-btn" data-val="40">40 FPS</button>
+            <button class="seg-btn selected" data-val="60">60 FPS</button>
+            <button class="seg-btn" data-val="120">Extreme</button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-label"><span>നിഴലുകൾ (Shadows)</span></div>
+          <div class="pill-row two-col" id="shadows-row">
+            <button class="seg-btn selected" data-val="off">Disable</button>
+            <button class="seg-btn" data-val="on">Enable</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Storage / Resources -->
+      <div id="tab-pane-storage" class="hidden">
+        <div class="settings-group">
+          <div class="settings-label"><span>Chrome റിസോഴ്സ് സ്റ്റോറേജ്</span><span id="storage-ver">v2.0.0</span></div>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
+            ഉപയോഗിച്ച സ്ഥലം: <b id="storage-used" style="color:var(--gold-bright);">0.00 MB</b> / <span id="storage-quota">Auto</span>
+          </p>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button id="btn-delete-resources" class="btn-danger">Delete Resources</button>
+            <button id="btn-reinstall-resources" class="btn-gold" style="padding:8px 16px; font-size:12px;">Reinstall / Update</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-close-graphics" class="btn-gold" style="margin-top:10px;">സേവ് ചെയ്ത് തുടരുക</button>
+    </div>
+  </div>
+
+  <!-- Active HUD Layer -->
+  <div id="hud-layer" class="hidden">
+    <div class="top-hud">
+      <div class="hud-pill">
+        <canvas id="radar-canvas" width="58" height="58"></canvas>
+        <div>
+          <div class="player-tag" id="hud-player-name">Player</div>
+          <div style="font-size:10px; color:var(--success);" id="hud-weather">കാലാവസ്ഥ: തെളിഞ്ഞത്</div>
+        </div>
+      </div>
+      <div class="hud-pill">
+        <div class="timer-display" id="hud-timer">00:00.0</div>
+      </div>
+      <div class="hud-pill">
+        <span class="fps-badge" id="hud-fps-counter">60 FPS</span>
+        <button id="btn-open-settings" class="btn-outline">⚙️</button>
+        <button id="btn-open-graphics" class="btn-outline">🎮</button>
+      </div>
+    </div>
+
+    <div class="mission-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <div class="chapter-label" id="hud-chapter">ഘട്ടം 1 / 16</div>
+        <button id="btn-read-obj" class="btn-speak-mini">🔊</button>
+      </div>
+      <div class="objective-text" id="hud-objective"></div>
+      <div class="status-chips">
+        <span class="chip" id="chip-chaya">കട്ടൻ ചായ ബൂസ്റ്റ്</span>
+        <span class="chip" id="chip-cctv">CCTV സജീവം</span>
+        <span class="chip" id="chip-ghost">ടോപ്പ് 1 നിഴൽ</span>
+      </div>
+    </div>
+
+    <div id="stealth-bar-wrap">
+      <div class="stealth-label"><span>ശ്രദ്ധിക്കപ്പെടൽ</span><span id="stealth-pct">0%</span></div>
+      <div class="stealth-track"><div id="stealth-fill"></div></div>
+    </div>
+
+    <div id="dialogue-box" class="hidden">
+      <div class="dialogue-header">
+        <div class="speaker-name" id="dialogue-speaker">അറിയിപ്പ്</div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="btn-replay-voice" class="btn-speak-mini">🔊</button>
+          <button id="btn-close-subtitle" class="subtitle-close">&times;</button>
+        </div>
+      </div>
+      <div class="dialogue-msg" id="dialogue-text"></div>
+    </div>
+
+    <div class="gadget-dock">
+      <button class="gadget-btn" id="btn-squad">1 സഹായം (<span id="count-squad">2</span>)</button>
+      <button class="gadget-btn" id="btn-phone">2 CCTV ജാം (<span id="count-phone">1</span>)</button>
+      <button class="gadget-btn" id="btn-buzzer">3 ബസർ (<span id="count-buzzer">2</span>)</button>
+    </div>
+  </div>
+
+  <button id="subtitle-reopen" type="button">▤ SUBTITLES</button>
+
+  <div id="touch-controls" class="hidden">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="camera-touch-zone"></div>
+    <div class="action-cluster">
+      <button class="touch-btn" id="tbtn-crouch">കുനിയുക</button>
+      <button class="touch-btn" id="tbtn-jump">ചാടുക</button>
+      <button class="touch-btn" id="tbtn-door" style="border-color:#2ec4b6; color:#2ec4b6;">🚪 വാതിൽ</button>
+      <button class="touch-btn" id="tbtn-interact">എടുക്കുക</button>
+    </div>
+  </div>
+
+  <!-- Quiz Modal -->
+  <div id="mentor-modal" class="overlay-screen hidden">
+    <div class="modal-card" style="text-align:left;">
+      <div class="klm-badge">ഇലക്ട്രോണിക്സ് ലാബ് &bull; Rafeek Sirajudeen</div>
+      <div style="font-size:20px; font-weight:800; color:var(--gold-bright); margin-top:6px;">സർക്യൂട്ട് കണക്ഷൻ പരിശോധന</div>
+      <p id="mentor-modal-desc" style="font-size:14px; color:var(--text-light); margin:8px 0 12px;"></p>
+      <div id="quiz-options-container"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-screen" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div class="klm-badge">മിഷൻ വിജയിച്ചു!</div>
+      <div class="game-title" id="end-title" style="font-size:28px; margin-top:6px;">വൈവ വിജയകരമായി പൂർത്തിയാക്കി!</div>
+      <div id="end-player-name" style="color:var(--gold-bright); font-weight:700; margin-top:4px;"></div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="stat-label">ആകെ സ്കോർ</div><div class="stat-val" id="end-score">0</div></div>
+        <div class="stat-box"><div class="stat-label">എടുത്ത സമയം</div><div class="stat-val" id="end-time">00:00.0</div></div>
+        <div class="stat-box"><div class="stat-label">പിടിക്കപ്പെട്ട തവണ</div><div class="stat-val" id="end-penalties">0</div></div>
+        <div class="stat-box"><div class="stat-label">KLM ഗ്രേഡ്</div><div class="stat-val" id="end-rank">S</div></div>
+      </div>
+      <div id="end-total" style="margin-bottom:8px; color:var(--gold-bright); font-weight:700; font-size:13px;"></div>
+      <div id="sync-status" style="font-size:12px; color:var(--gold-bright); margin-bottom:14px;"></div>
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-next-season" class="btn-gold">അടുത്ത സീസൺ</button>
+        <button id="btn-play-again" class="btn-gold">വീണ്ടും കളിക്കുക</button>
+        <button class="btn-outline board-open">🏆 ലീഡർബോർഡ്</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="board-screen" class="overlay-screen hidden" style="z-index:600;">
+    <div class="modal-card">
+      <div class="game-title" style="font-size:28px; margin-bottom:10px;">🏆 ലീഡർബോർഡ്</div>
+      <div id="board-list" style="margin-bottom:14px;"></div>
+      <button id="board-close" class="btn-gold">അടയ്ക്കുക</button>
+    </div>
+  </div>
+
+  <!-- Modular Game Scripts -->
+  <script src="./js/config.js"></script>
+  <script src="./js/cache-manager.js"></script>
+  <script src="./js/auth-api.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/physics.js"></script>
+  <script src="./js/world.js"></script>
+  <script src="./js/characters.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
