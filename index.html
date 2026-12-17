@@ -12,6 +12,10 @@
   <link rel="stylesheet" href="./css/style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+  <!-- FBX Model & Animation Loaders -->
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -22,7 +26,7 @@
     <div class="launch-card">
       <div class="klm-badge">KLM ESPORTS</div>
       <div class="game-title">CIRCUIT BREAK</div>
-      <div class="game-subtitle">ഗവൺമെന്റ് പോളിടെക്നിക് കോളേജ്, പുനലൂർ<br>3D ക്യാമ്പസ് ത്രില്ലർ &bull; v2.0.0</div>
+      <div class="game-subtitle">ഗവൺമെന്റ് പോളിടെക്നിക് കോളേജ്, പുനലൂർ<br>3D ക്യാമ്പസ് ത്രില്ലർ &bull; v2.3.0</div>
       <button id="btn-launch-game" class="btn-launch">LAUNCH</button>
       <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">
         ടാപ്പ് ചെയ്യുമ്പോൾ ഫുൾ സ്ക്രീൻ ലാൻഡ്സ്കേപ്പിൽ തുറക്കും
@@ -43,7 +47,7 @@
   <div id="preloader-screen" class="overlay-screen hidden">
     <div class="loading-top">
       <div class="klm-badge">KLM ESPORTS</div>
-      <span style="font-size:12px; color:var(--text-muted);">v2.0.0</span>
+      <span style="font-size:12px; color:var(--text-muted);">v2.3.0</span>
     </div>
     <div class="loading-center">
       <div class="game-title">CIRCUIT BREAK: GPTC PUNALUR</div>
@@ -174,7 +178,7 @@
       <!-- Tab 3: Storage / Resources -->
       <div id="tab-pane-storage" class="hidden">
         <div class="settings-group">
-          <div class="settings-label"><span>Chrome റിസോഴ്സ് സ്റ്റോറേജ്</span><span id="storage-ver">v2.0.0</span></div>
+          <div class="settings-label"><span>Chrome റിസോഴ്സ് സ്റ്റോറേജ്</span><span id="storage-ver">v2.3.0</span></div>
           <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
             ഉപയോഗിച്ച സ്ഥലം: <b id="storage-used" style="color:var(--gold-bright);">0.00 MB</b> / <span id="storage-quota">Auto</span>
           </p>

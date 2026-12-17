@@ -1,4 +1,4 @@
-const CACHE_NAME = "klm-gptc-v2.2.0";
+const CACHE_NAME = "klm-gptc-v2.3.0";
 const CORE_FILES = [
   "./",
   "./index.html",
@@ -11,7 +11,13 @@ const CORE_FILES = [
   "./js/world.js",
   "./js/characters.js",
   "./js/physics.js",
-  "./js/main.js"
+  "./js/main.js",
+  "./models/student.fbx",
+  "./models/sir.fbx",
+  "./models/madam.fbx",
+  "./models/idle.fbx",
+  "./models/walk.fbx",
+  "./models/run.fbx"
 ];
 
 self.addEventListener("install", (event) => {
