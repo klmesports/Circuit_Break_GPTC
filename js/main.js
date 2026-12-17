@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.0.0
+ * KLM Esports | Version 2.0.2 (Animations, Patrols, Ghost Replay, Subtitles & Touch Fix)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -93,7 +93,10 @@ function showDialogue(speaker, msg, duration = 5600) {
   $("dialogue-speaker").textContent = speaker;
   $("dialogue-text").textContent = msg;
   speakMalayalam(msg);
-  if (subtitlesDismissed) return;
+  if (subtitlesDismissed) {
+    $("subtitle-reopen").classList.add("visible");
+    return;
+  }
   $("subtitle-reopen").classList.remove("visible");
   $("dialogue-box").classList.remove("hidden");
   dialogueTimeout = setTimeout(() => $("dialogue-box").classList.add("hidden"), duration);
@@ -165,11 +168,20 @@ function startMission() {
   $("gameover-screen").classList.add("hidden");
   $("hud-layer").classList.remove("hidden");
   currentChapterIdx = 0; elapsedSec = 0; penaltyCount = 0; stealthAlert = 0;
-  speedBoostTimer = 0; cctvDisabledTimer = 0; recordedGhostPath = [];
+  speedBoostTimer = 0; cctvDisabledTimer = 0; recordedGhostPath = []; ghostSampleAccum = 0;
   gadgets.squad = 2; gadgets.phone = 1; gadgets.buzzer = 2;
   $("count-squad").textContent = "2"; $("count-phone").textContent = "1"; $("count-buzzer").textContent = "2";
+  $("chip-chaya").classList.remove("active");
+  $("chip-cctv").textContent = "CCTV സജീവം"; $("chip-cctv").classList.remove("active");
+  if (ghostChar) {
+    const showGhost = (season === 1 && Array.isArray(topGhostFrames) && topGhostFrames.length > 0);
+    ghostChar.root.visible = showGhost;
+    $("chip-ghost").classList.toggle("active", showGhost);
+  }
   playerState.x = 0; playerState.y = 0; playerState.z = 14; playerState.vx = 0; playerState.vy = 0; playerState.vz = 0;
   playerState.camYaw = Math.PI; playerState.isCrouching = false; playerState.isGrounded = true;
+  animatedDoors.forEach((d) => { d.open = false; d.target = 0; d.hinge.rotation.y = 0; });
+  facultyNPCs.forEach((f) => { f.speed = f.baseSpeed * (1 + (season - 1) * 0.08); f.distractedTimer = 0; });
   CAST.forEach(([name, from]) => { if (cast[name]) cast[name].root.visible = season >= from; });
   setChapter(0);
   gameRunning = true;
@@ -184,7 +196,25 @@ function updateTouchVisibility() {
   document.querySelectorAll("#touch-mode-row .seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.touch === touchModeState));
 }
 
+function nearestInteractable() {
+  let best = null, dist = 2.85;
+  for (let i = 0; i < interactables.length; i++) {
+    const item = interactables[i];
+    const d = Math.hypot(playerState.x - item.x, playerState.z - item.z);
+    if (d < dist && Math.abs(playerState.y - (item.y || 0)) < 2.2) {
+      best = item; dist = d;
+    }
+  }
+  return best;
+}
+
 function triggerInteraction() {
+  const item = nearestInteractable();
+  if (item) {
+    item.action();
+    showDialogue("INTERACT", item.label, 1600);
+    return;
+  }
   const ch = CHAPTERS[currentChapterIdx];
   const dist = Math.hypot(playerState.x - ch.target.x, playerState.z - ch.target.z);
   if (dist < 4.5 && Math.abs(playerState.y - ch.target.y) < 2.5) {
@@ -265,6 +295,71 @@ function showBoard() {
   $("board-screen").classList.remove("hidden");
 }
 
+// Radar
+const radarCanvas = $("radar-canvas");
+const radarCtx = radarCanvas.getContext("2d");
+function drawRadar() {
+  radarCtx.clearRect(0, 0, 58, 58);
+  const cx = 29, cy = 29, scale = 0.56;
+  radarCtx.fillStyle = "#ffd27a";
+  radarCtx.beginPath(); radarCtx.arc(cx, cy, 3.2, 0, Math.PI * 2); radarCtx.fill();
+  const ch = CHAPTERS[currentChapterIdx];
+  const rawOx = (ch.target.x - playerState.x) * scale, rawOz = (ch.target.z - playerState.z) * scale;
+  const distObj = Math.hypot(rawOx, rawOz), clamp = distObj > 24 ? 24 / distObj : 1;
+  radarCtx.fillStyle = "#2ec4b6";
+  radarCtx.beginPath(); radarCtx.arc(cx + rawOx * clamp, cy + rawOz * clamp, 3.2, 0, Math.PI * 2); radarCtx.fill();
+  radarCtx.fillStyle = "#e63946";
+  for (let i = 0; i < facultyNPCs.length; i++) {
+    const f = facultyNPCs[i];
+    const fx = (f.root.position.x - playerState.x) * scale, fz = (f.root.position.z - playerState.z) * scale;
+    if (Math.hypot(fx, fz) < 26) { radarCtx.beginPath(); radarCtx.arc(cx + fx, cy + fz, 2.3, 0, Math.PI * 2); radarCtx.fill(); }
+  }
+}
+
+// Gadgets
+function useSquadAssist() {
+  if (gadgets.squad <= 0) return;
+  gadgets.squad--; $("count-squad").textContent = gadgets.squad; sfx.playBoost();
+  facultyNPCs.forEach((f) => { f.distractedTimer = 8.0; });
+  showDialogue("കൂട്ടുകാരുടെ സഹായം", "കൂട്ടുകാർ അധ്യാപകരുടെ ശ്രദ്ധ 8 സെക്കൻഡ് തിരിച്ചുവിട്ടു!");
+}
+function useSmartphoneJam() {
+  if (gadgets.phone <= 0) return;
+  gadgets.phone--; $("count-phone").textContent = gadgets.phone; cctvDisabledTimer = 15.0; sfx.playBoost();
+  $("chip-cctv").textContent = "CCTV ജാം (15s)"; $("chip-cctv").classList.add("active");
+  showDialogue(getDisplayName(), "CCTV 15 സെക്കൻഡ് ബ്ലോക്ക് ചെയ്തു!");
+}
+function useBuzzerDecoy() {
+  if (gadgets.buzzer <= 0) return;
+  gadgets.buzzer--; $("count-buzzer").textContent = gadgets.buzzer; sfx.playCollect();
+  facultyNPCs.forEach((f) => { if (Math.hypot(f.root.position.x - playerState.x, f.root.position.z - playerState.z) < 16) f.distractedTimer = 6.5; });
+  showDialogue("പീസോ ബസർ", "അടുത്തുള്ള സ്റ്റാഫുകൾ മറ്റൊരു ഭാഗത്തേക്ക് തിരിഞ്ഞു!");
+}
+$("btn-squad").onclick = useSquadAssist;
+$("btn-phone").onclick = useSmartphoneJam;
+$("btn-buzzer").onclick = useBuzzerDecoy;
+
+// Subtitle & Voice Controls
+$("btn-read-obj").onclick = () => {
+  const ch = CHAPTERS[currentChapterIdx];
+  if (ch && ch.objective) speakMalayalam(ch.objective, true);
+};
+$("btn-replay-voice").onclick = () => {
+  const txt = $("dialogue-text").textContent;
+  if (txt) speakMalayalam(txt, true);
+};
+$("btn-close-subtitle").onclick = () => {
+  subtitlesDismissed = true;
+  clearTimeout(dialogueTimeout);
+  $("dialogue-box").classList.add("hidden");
+  $("subtitle-reopen").classList.add("visible");
+};
+$("subtitle-reopen").onclick = () => {
+  subtitlesDismissed = false;
+  $("subtitle-reopen").classList.remove("visible");
+  $("dialogue-box").classList.remove("hidden");
+};
+
 // Controls
 const keys = {};
 let joyVector = { x: 0, y: 0 }, joyTouchId = null, camTouchId = null, lastCamX = 0, lastCamY = 0, isDragging = false, lastMX = 0, lastMY = 0;
@@ -273,6 +368,9 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC") playerState.isCrouching = !playerState.isCrouching;
   if (e.code === "Space" && playerState.isGrounded && gameRunning) { playerState.vy = 6.8; playerState.isGrounded = false; }
   if (e.code === "KeyE" && gameRunning) triggerInteraction();
+  if (e.code === "Digit1" && gameRunning) useSquadAssist();
+  if (e.code === "Digit2" && gameRunning) useSmartphoneJam();
+  if (e.code === "Digit3" && gameRunning) useBuzzerDecoy();
 });
 window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 canvas.addEventListener("mousedown", (e) => { isDragging = true; lastMX = e.clientX; lastMY = e.clientY; });
@@ -351,6 +449,9 @@ $("camera-touch-zone").addEventListener("touchmove", (e) => {
     lastCamX = t.clientX; lastCamY = t.clientY;
   }
 }, { passive: true });
+const resetCamTouch = () => { camTouchId = null; };
+$("camera-touch-zone").addEventListener("touchend", resetCamTouch);
+$("camera-touch-zone").addEventListener("touchcancel", resetCamTouch);
 $("tbtn-crouch").addEventListener("touchstart", (e) => { e.preventDefault(); playerState.isCrouching = !playerState.isCrouching; e.currentTarget.classList.toggle("pressed", playerState.isCrouching); });
 $("tbtn-jump").addEventListener("touchstart", (e) => { e.preventDefault(); if (playerState.isGrounded && gameRunning) { playerState.vy = 6.8; playerState.isGrounded = false; } });
 $("tbtn-interact").addEventListener("touchstart", (e) => { e.preventDefault(); if (gameRunning) triggerInteraction(); });
@@ -369,7 +470,38 @@ function animate(now) {
     if (gameRunning && fps < 42 && renderer.getPixelRatio() > 0.52) renderer.setPixelRatio(Math.max(0.52, renderer.getPixelRatio() - 0.08));
     fpsFrames = 0; fpsLast = now;
   }
+
   ceilingFans.forEach((f) => f.rotation.y += 6.5 * dt);
+
+  // Doors & Windows Animation
+  for (let i = 0; i < animatedDoors.length; i++) {
+    const d = animatedDoors[i];
+    d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * Math.min(1, dt * 5.5);
+    if (d.open && Math.abs(d.hinge.rotation.y) > 0.65) {
+      d.collider.minX = d.x - d.width / 2 - 0.04; d.collider.maxX = d.x - d.width / 2 + 0.08;
+      d.collider.minZ = d.z - 0.10; d.collider.maxZ = d.z + 0.10;
+    }
+  }
+  for (let i = 0; i < windowObjects.length; i++) {
+    windowObjects[i].leaves.forEach(({ g, side }) => {
+      g.rotation.y += ((windowObjects[i].open ? side * 0.78 : 0) - g.rotation.y) * Math.min(1, dt * 4);
+    });
+  }
+
+  // Rafeek Sirajudeen Idle Teaching Animation
+  if (rafeekSirNPC && rafeekSirNPC.teaching) {
+    const t = now * 0.001;
+    rafeekSirNPC.rightArm.rotation.x = -0.45 + Math.sin(t * 1.8) * 0.28;
+    rafeekSirNPC.head.rotation.x = Math.sin(t * 0.8) * 0.035;
+  }
+
+  // Friends Subtle Idle Motion
+  squadNPCs.forEach((s, i) => {
+    const t = now * 0.001 + i;
+    s.upperBody.position.y = 0.90 + Math.sin(t * 1.6) * 0.015;
+    s.head.rotation.y = Math.sin(t * 0.7) * 0.12;
+  });
+
   if (inLobby && playerChar) {
     playerChar.root.position.set(0, 0, 4);
     playerChar.root.rotation.y = Math.sin(now / 1400) * 0.5;
@@ -378,25 +510,127 @@ function animate(now) {
   } else if (gameRunning) {
     elapsedSec += dt;
     if (frameCount % 4 === 0) $("hud-timer").textContent = formatTime(elapsedSec);
+    if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) $("chip-chaya").classList.remove("active"); }
+    if (cctvDisabledTimer > 0) { cctvDisabledTimer -= dt; if (cctvDisabledTimer <= 0) { $("chip-cctv").textContent = "CCTV സജീവം"; $("chip-cctv").classList.remove("active"); } }
+
+    // Ghost Path Recording (Season 1)
+    ghostSampleAccum += dt;
+    if (season === 1 && ghostSampleAccum >= 0.35) {
+      ghostSampleAccum = 0;
+      if (recordedGhostPath.length < 180) {
+        recordedGhostPath.push([
+          Number(playerState.x.toFixed(2)),
+          Number(playerState.y.toFixed(2)),
+          Number(playerState.z.toFixed(2)),
+          Number(playerState.yaw.toFixed(2))
+        ]);
+      }
+    }
+
+    // Top 1 Ghost Replay Playback
+    if (ghostChar && season === 1 && Array.isArray(topGhostFrames) && topGhostFrames.length > 0) {
+      const fIdx = Math.min(topGhostFrames.length - 1, Math.floor(elapsedSec / 0.35));
+      const frame = topGhostFrames[fIdx];
+      if (frame && frame.length >= 3) {
+        ghostChar.root.visible = true;
+        ghostChar.root.position.set(frame[0], frame[1], frame[2]);
+        if (frame.length >= 4) ghostChar.root.rotation.y = frame[3];
+      }
+    }
+
     let mf = 0, mr = 0;
     if (keys["KeyW"] || keys["ArrowUp"]) mf += 1;
     if (keys["KeyS"] || keys["ArrowDown"]) mf -= 1;
     if (keys["KeyD"] || keys["ArrowRight"]) mr += 1;
     if (keys["KeyA"] || keys["ArrowLeft"]) mr -= 1;
     if (Math.hypot(joyVector.x, joyVector.y) > 0.08) { mf = -joyVector.y; mr = joyVector.x; }
+
+    const inputMag = Math.min(1, Math.hypot(mf, mr));
     const speed = playerState.isCrouching ? 3.5 : (speedBoostTimer > 0 ? 8.6 : 6.5);
     const sinY = Math.sin(playerState.camYaw), cosY = Math.cos(playerState.camYaw);
     playerState.vx = (-sinY * mf + cosY * mr) * speed;
     playerState.vz = (-cosY * mf - sinY * mr) * speed;
+
     const next = resolveHorizontalCollisions(playerState.x + playerState.vx * dt, playerState.z + playerState.vz * dt, playerState.y);
     playerState.x = next.x; playerState.z = next.z;
     const floorY = getFloorHeightAt(playerState.x, playerState.z, playerState.y);
     playerState.vy -= 18.5 * dt; playerState.y += playerState.vy * dt;
     if (playerState.y <= floorY) { playerState.y = floorY; playerState.vy = 0; playerState.isGrounded = true; }
+
     playerChar.root.position.set(playerState.x, playerState.y, playerState.z);
-    if (Math.hypot(mf, mr) > 0.08) playerState.yaw = Math.atan2(playerState.vx, playerState.vz);
+    if (inputMag > 0.08) playerState.yaw = Math.atan2(playerState.vx, playerState.vz);
     playerChar.root.rotation.y = playerState.yaw;
+
+    // Player Locomotion Animation (Arms & Legs)
+    const speedRatio = Math.min(1.2, Math.hypot(playerState.vx, playerState.vz) / 6.5);
+    const inAir = !playerState.isGrounded;
+    const targetHipY = playerState.isCrouching ? 0.62 : (inAir ? 0.94 : 0.88 - Math.abs(Math.sin(now * 0.026)) * 0.035 * speedRatio);
+    playerChar.upperBody.position.y += (targetHipY + 0.04 - playerChar.upperBody.position.y) * 0.25;
+    playerChar.upperBody.rotation.x += ((playerState.isCrouching ? 1.15 : 0.18 * speedRatio) - playerChar.upperBody.rotation.x) * 0.25;
+    const strideFreq = speedBoostTimer > 0 ? 0.018 : 0.0145;
+    const swing = (!inAir && inputMag > 0.08) ? Math.sin(now * strideFreq) * (playerState.isCrouching ? 0.44 : 0.72) * speedRatio : 0;
+    const thighBase = playerState.isCrouching ? -0.7 : 0;
+    const kneeBase = playerState.isCrouching ? 1.25 : 0;
+    playerChar.leftLeg.position.y = targetHipY; playerChar.rightLeg.position.y = targetHipY;
+    playerChar.leftLeg.rotation.x = thighBase + swing; playerChar.rightLeg.rotation.x = thighBase - swing;
+    if (playerChar.leftLeg.knee) playerChar.leftLeg.knee.rotation.x = kneeBase + Math.max(0, -swing * 0.75);
+    if (playerChar.rightLeg.knee) playerChar.rightLeg.knee.rotation.x = kneeBase + Math.max(0, swing * 0.75);
+    playerChar.leftArm.rotation.x = (playerState.isCrouching ? -0.7 : -0.2 * speedRatio) - swing * 0.82;
+    playerChar.rightArm.rotation.x = (playerState.isCrouching ? -0.7 : -0.2 * speedRatio) + swing * 0.82;
+
+    // Faculty Patrol & Stealth Detection
+    let maxAlert = 0;
+    for (let i = 0; i < facultyNPCs.length; i++) {
+      const f = facultyNPCs[i];
+      if (f.distractedTimer > 0) { f.distractedTimer -= dt; f.root.rotation.y += 2.5 * dt; continue; }
+      const tx = f.targetEnd ? f.x2 : f.x1, tz = f.targetEnd ? f.z2 : f.z1;
+      const dx = tx - f.root.position.x, dz = tz - f.root.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.4) f.targetEnd = !f.targetEnd;
+      else {
+        f.root.position.x += (dx / dist) * f.speed * dt;
+        f.root.position.z += (dz / dist) * f.speed * dt;
+        f.root.rotation.y = Math.atan2(dx, dz);
+        const fSwing = Math.sin(now * 0.01) * 0.45;
+        f.leftLeg.rotation.x = fSwing; f.rightLeg.rotation.x = -fSwing;
+        f.leftArm.rotation.x = -fSwing * 0.6; f.rightArm.rotation.x = fSwing * 0.6;
+      }
+      if (cctvDisabledTimer <= 0 && Math.abs(f.y - playerState.y) < 1.8) {
+        const px = playerState.x - f.root.position.x, pz = playerState.z - f.root.position.z;
+        const pDist = Math.hypot(px, pz), range = playerState.isCrouching ? f.range * 0.52 : f.range;
+        if (pDist < range && pDist > 0.01) {
+          const dot = (px / pDist) * Math.sin(f.root.rotation.y) + (pz / pDist) * Math.cos(f.root.rotation.y);
+          if (dot > 0.72) maxAlert = Math.max(maxAlert, (1 - pDist / range) * 140);
+        }
+      }
+    }
+    if (maxAlert > 0) {
+      stealthAlert = Math.min(100, stealthAlert + maxAlert * dt * 1.4);
+      if (stealthAlert >= 100) {
+        stealthAlert = 0; penaltyCount++; elapsedSec += 8.0; sfx.playAlert();
+        showDialogue("പിടിക്കപ്പെട്ടു!", "+8 സെക്കൻഡ് പെനാൽറ്റി! കുനിഞ്ഞു നടക്കൂ.");
+        const safePush = resolveHorizontalCollisions(playerState.x, playerState.z + 3.5, playerState.y);
+        playerState.x = safePush.x; playerState.z = safePush.z;
+      }
+    } else stealthAlert = Math.max(0, stealthAlert - 42 * dt);
+    $("stealth-fill").style.width = `${Math.round(stealthAlert)}%`;
+    $("stealth-fill").style.background = stealthAlert > 65 ? "#e63946" : (stealthAlert > 30 ? "#e0a030" : "#2ec4b6");
+    $("stealth-pct").textContent = `${Math.round(stealthAlert)}%`;
+
+    if (isRaining && rainParticles) {
+      const posAttr = rainParticles.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        let ry = posAttr.getY(i) - 22 * dt;
+        if (ry < 0) ry = 22;
+        posAttr.setY(i, ry);
+      }
+      posAttr.needsUpdate = true;
+    }
+
     if (Math.hypot(playerState.x - CHAPTERS[currentChapterIdx].target.x, playerState.z - CHAPTERS[currentChapterIdx].target.z) < 2.2) triggerInteraction();
+    if (missionBeacon) missionBeacon.rotation.y += 1.8 * dt;
+    if (frameCount % 4 === 0) drawRadar();
+
     if (playerState.firstPerson) {
       camera.position.set(playerState.x, playerState.y + (playerState.isCrouching ? 1.15 : 1.62), playerState.z);
       camera.lookAt(playerState.x - Math.sin(playerState.camYaw) * 10, camera.position.y - Math.tan(playerState.camPitch) * 6, playerState.z - Math.cos(playerState.camYaw) * 10);
@@ -407,12 +641,11 @@ function animate(now) {
       camera.position.lerp(camVec, 0.22);
       camera.lookAt(playerState.x, playerState.y + 1.35, playerState.z);
     }
-    if (missionBeacon) missionBeacon.rotation.y += 1.8 * dt;
   }
   renderer.render(scene, camera);
 }
 
-// Launch -> Loading (Cache Check/Download) -> Lobby
+// Launch -> Loading -> Lobby
 async function bootAfterLaunch() {
   $("launch-screen").classList.add("hidden");
   document.body.classList.add("launched");
@@ -447,7 +680,11 @@ async function bootAfterLaunch() {
   renderer.compile(scene, camera);
   clearInterval(tipTimer);
   $("loader-fill").style.width = "100%"; $("loader-pct").textContent = "100%";
-  fetchLeaderboardInit();
+  fetchLeaderboardInit((frames) => {
+    if (frames && frames.length > 0 && $("chip-ghost")) {
+      $("chip-ghost").classList.add("active");
+    }
+  });
   setupAuthListener(() => openLobby());
   setTimeout(() => { openLobby(); requestAnimationFrame(animate); }, 350);
 }
