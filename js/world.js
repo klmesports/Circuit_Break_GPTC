@@ -1,6 +1,6 @@
 /**
- * CIRCUIT BREAK: GPTC PUNALUR - 3D World, Varenga-Style Campus & Foliage
- * KLM Esports | Version 2.0.0
+ * CIRCUIT BREAK: GPTC PUNALUR - 3D World, Doors, Windows, Interiors & Foliage
+ * KLM Esports | Version 2.0.3 (Restored full graphics, doors, labs, classrooms & foliage from game_2.html)
  */
 
 const TextureCache = {};
@@ -45,16 +45,39 @@ const speckle = (g, s, n, col, a, b) => {
 
 function buildAllTextures() {
   TextureCache["laterite"] = canvasTex(512, (g, s) => {
-    g.fillStyle = "#6e6548";
+    g.fillStyle = "#80533a";
     g.fillRect(0, 0, s, s);
-    speckle(g, s, 110, () => `rgba(${rnd(55,95)|0},${rnd(85,120)|0},42,.38)`, 28, 85);
-    speckle(g, s, 3200, () => `hsl(${rnd(18,38)},${rnd(28,48)}%,${rnd(22,46)}%)`, 1, 4);
-    for (let i = 0; i < 2200; i++) {
+    speckle(g, s, 90, () => `rgba(${rnd(60,110)|0},${rnd(80,115)|0},45,.28)`, 30, 90);
+    speckle(g, s, 3800, () => `hsl(${rnd(14,32)},${rnd(30,50)}%,${rnd(20,50)}%)`, 1, 4);
+    speckle(g, s, 700, () => `hsl(30,12%,${rnd(40,70)}%)`, 2, 7);
+    for (let i = 0; i < 1800; i++) {
       const x = rnd(0, s), y = rnd(0, s);
-      g.strokeStyle = `hsla(${rnd(72,112)},45%,${rnd(22,42)}%,.82)`;
+      g.strokeStyle = `hsla(${rnd(70,110)},45%,${rnd(22,42)}%,.8)`;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-6, 6), y - rnd(4, 14)); g.stroke();
     }
   }, 28);
+
+  TextureCache["laterite_bump"] = canvasTex(512, (g, s) => {
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4500; i++) {
+      const v = Math.floor(rnd(65, 195));
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      const x = rnd(0, s), y = rnd(0, s), r = rnd(0.5, 2.8);
+      g.fillRect(x, y, r, r);
+    }
+  }, 28);
+
+  createProceduralTexture("fabric_bump", 128, 128, (ctx, w, h) => {
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(105,105,105,0.45)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < w; i += 4) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+    }
+  }, 2, 2);
 
   createProceduralTexture("concrete_path", 128, 128, (ctx, w, h) => {
     ctx.fillStyle = "#9e988e";
@@ -63,6 +86,20 @@ function buildAllTextures() {
     ctx.lineWidth = 2;
     ctx.strokeRect(2, 2, w - 4, h - 4);
   }, 4, 18);
+
+  createProceduralTexture("wood_door", 128, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#59351a";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#3b210e";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.strokeRect(16, 18, w - 32, h * 0.38);
+    ctx.strokeRect(16, h * 0.46, w - 32, h * 0.44);
+    ctx.fillStyle = "#d4af37";
+    ctx.beginPath();
+    ctx.arc(w - 22, h * 0.52, 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   createProceduralTexture("terracotta", 128, 128, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -80,15 +117,13 @@ function buildAllTextures() {
     }
   }, 10, 5);
 
-  createProceduralTexture("wall_cream", 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#e6dfd2";
+  createProceduralTexture("wall_cream", 128, 128, (ctx, w, h) => {
+    ctx.fillStyle = "#efe8da";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 600; i++) {
-      ctx.fillStyle = Math.random() > 0.5 ? "rgba(155,142,120,0.15)" : "rgba(255,255,255,0.18)";
-      ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+    for (let i = 0; i < 400; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? "rgba(180,165,140,0.14)" : "rgba(255,255,255,0.2)";
+      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
     }
-    ctx.fillStyle = "rgba(110,98,80,0.14)";
-    ctx.fillRect(0, h - 26, w, 26);
   }, 8, 2);
 
   createProceduralTexture("floor_tiles", 128, 128, (ctx, w, h) => {
@@ -108,14 +143,14 @@ function buildAllTextures() {
     ctx.strokeStyle = "#7a4b24";
     ctx.lineWidth = 10;
     ctx.strokeRect(0, 0, w, h);
-    ctx.fillStyle = "#ffd27a";
+    ctx.strokeStyle = "rgba(240,248,255,0.88)";
+    ctx.lineWidth = 2;
     ctx.font = "bold 16px sans-serif";
+    ctx.fillStyle = "#ffd27a";
     ctx.fillText("GPTC PUNALUR - S6 ELECTRONICS", 20, 32);
     ctx.fillStyle = "#ffffff";
     ctx.font = "12px monospace";
     ctx.fillText("ESP32 -> 3.3V | TX/RX CROSS | PWM", 20, 56);
-    ctx.strokeStyle = "rgba(240,248,255,0.88)";
-    ctx.lineWidth = 2;
     ctx.strokeRect(28, 72, 92, 64);
     ctx.fillText("ESP32", 52, 108);
     ctx.beginPath();
@@ -126,19 +161,19 @@ function buildAllTextures() {
     ctx.fillText("GRID RELAY", 208, 108);
   });
 
-  createProceduralTexture("college_sign", 1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#15110d";
+  createProceduralTexture("college_sign", 384, 96, (ctx, w, h) => {
+    ctx.fillStyle = "#17120c";
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = "#e0a030";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
     ctx.fillStyle = "#ffd27a";
-    ctx.font = "bold 46px sans-serif";
+    ctx.font = "bold 19px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("GOVERNMENT POLYTECHNIC COLLEGE", w / 2, 108);
+    ctx.fillText("GOVERNMENT POLYTECHNIC COLLEGE", w / 2, 40);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 36px sans-serif";
-    ctx.fillText("PUNALUR  |  DEPT. OF ELECTRONICS", w / 2, 186);
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("PUNALUR  |  DEPT. OF ELECTRONICS", w / 2, 70);
   });
 }
 
@@ -210,6 +245,13 @@ function addArchBox(parent, geo, mat, x, y, z, cast = true, receive = true) {
   return m;
 }
 
+function addRoomLight(parent, x, y, z) {
+  const light = new THREE.PointLight(0xffe5b2, 1.35, 13, 1.7);
+  light.position.set(x, y, z);
+  parent.add(light);
+  return light;
+}
+
 function addDoor(scene, { x, y, z, width = 1.45, height = 2.55, label = "Door", openAngle = -1.35, doorMat = archMat.wood }) {
   const hinge = new THREE.Group();
   hinge.position.set(x - width / 2, y - height / 2, z);
@@ -248,6 +290,7 @@ function addWindow(scene, { x, y, z, width = 2.15, height = 1.35 }) {
   addArchBox(frame, new THREE.BoxGeometry(width + 0.18, 0.12, 0.22), archMat.trim, 0, -height / 2, 0);
   addArchBox(frame, new THREE.BoxGeometry(0.12, height, 0.22), archMat.trim, -width / 2, 0, 0);
   addArchBox(frame, new THREE.BoxGeometry(0.12, height, 0.22), archMat.trim, width / 2, 0, 0);
+
   const leaves = [];
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
@@ -256,6 +299,9 @@ function addWindow(scene, { x, y, z, width = 2.15, height = 1.35 }) {
     addArchBox(g, new THREE.BoxGeometry(width / 2 - 0.06, height - 0.08, 0.055), archMat.glass, -side * (width / 4 - 0.03), 0, 0, false, true);
     addArchBox(g, new THREE.BoxGeometry(0.055, height - 0.08, 0.08), archMat.wood, -side * (width / 4 - 0.03), 0, 0.045);
     leaves.push({ g, side });
+  }
+  for (let i = 1; i <= 3; i++) {
+    addArchBox(frame, new THREE.BoxGeometry(0.035, height - 0.12, 0.06), archMat.iron, -width / 2 + i * width / 4, 0, 0.09, false, false);
   }
   const w = { x, y, z, leaves, open: false };
   interactables.push({
@@ -275,11 +321,13 @@ function addLightSwitch(scene, x, y, z, lightSet, label = "Room lights") {
   interactables.push({
     x, y, z, kind: "switch", label,
     action: () => {
-      lightSet.on = !lightSet.on;
-      lightSet.lights.forEach((l) => l.visible = lightSet.on);
-      lightSet.tubes.forEach((t) => t.material = lightSet.on ? archMat.tubeOn : archMat.tubeOff);
-      lightSet.rockers.forEach((r) => r.rotation.x = lightSet.on ? -0.22 : 0.22);
-      sfx.tone(lightSet.on ? 780 : 330, "sine", 0.07, 0.055);
+      const on = !lightSet.on;
+      lightSet.on = on;
+      const allowRoomLights = (typeof gfxSettings !== "undefined") && (gfxSettings.quality === "balanced" || gfxSettings.quality === "hd" || gfxSettings.quality === "hdr");
+      lightSet.lights.forEach((l) => l.visible = on && allowRoomLights);
+      lightSet.tubes.forEach((t) => t.material = on ? archMat.tubeOn : archMat.tubeOff);
+      lightSet.rockers.forEach((r) => r.rotation.x = on ? -0.22 : 0.22);
+      sfx.tone(on ? 780 : 330, "sine", 0.07, 0.055);
     }
   });
   return sw;
@@ -291,40 +339,196 @@ function openGround(x, z) {
     (ax < 3 && z > -8 && z < 40) || (ax < 22.5 && z > 6 && z < 10));
 }
 
-function buildCoconutTrees(scene) {
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4c35 });
-  const frondMat = new THREE.MeshLambertMaterial({ color: 0x2f6b2c, side: THREE.DoubleSide });
-  const treeSpots = [
-    [-12, 6], [12, 8], [-15, 25], [14, 26], [-38, 12], [38, -8], [38, 18],
-    [-42, -25], [42, -25], [-42, 32], [42, 32]
-  ];
-  treeSpots.forEach(([x, z]) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 6.2, 8), trunkMat);
-    trunk.position.y = 3.1;
-    trunk.rotation.z = rnd(-0.08, 0.08);
-    g.add(trunk);
-    for (let i = 0; i < 8; i++) {
-      const frond = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 3.8), frondMat);
-      frond.position.set(0, 6.1, 0);
-      frond.rotation.y = (i / 8) * Math.PI * 2;
-      frond.rotation.x = 1.15;
-      frond.translateY(1.6);
-      g.add(frond);
+function leafShape(g, x, y, len, ang, color) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = color;
+  g.beginPath(); g.moveTo(-len, 0); g.quadraticCurveTo(0, -len * 0.65, len, 0); g.quadraticCurveTo(0, len * 0.65, -len, 0); g.fill();
+  g.restore();
+}
+
+function foliageMesh(scene, tex, w, h, count, place, shadows) {
+  const geo = new THREE.PlaneGeometry(w, h);
+  geo.translate(0, h / 2, 0);
+  const n = geo.attributes.normal;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = wind;
+    sh.vertexShader = "uniform float uT;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\ntransformed.x += sin(uT + instanceMatrix[3].x + instanceMatrix[3].z) * .07 * uv.y;");
+  };
+  const m = new THREE.InstancedMesh(geo, mat, count), o = new THREE.Object3D(), c = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    place(o, i);
+    o.updateMatrix();
+    m.setMatrixAt(i, o.matrix);
+    m.setColorAt(i, c.setHSL(rnd(0.18, 0.32), rnd(0.1, 0.4), rnd(0.6, 0.95)));
+  }
+  m.frustumCulled = false;
+  m.receiveShadow = true;
+  m.castShadow = shadows;
+  if (shadows) m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.45 });
+  scene.add(m);
+  return m;
+}
+
+function buildFoliage(scene, bark) {
+  const cluster = canvasTex(256, (g) => {
+    for (let i = 0; i < 90; i++) {
+      const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * 100;
+      leafShape(g, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(14, 26), rnd(0, 6.28), `hsl(${rnd(85,125)},${rnd(45,65)}%,${rnd(20,42)}%)`);
     }
-    scene.add(g);
-    addBoxCollider(x, 2.0, z, 0.85, 4.0, 0.85);
   });
+  const blades = canvasTex(128, (g) => {
+    for (let i = 0; i < 28; i++) {
+      const x = rnd(30, 98);
+      g.fillStyle = `hsl(${rnd(75,110)},50%,${rnd(24,46)}%)`;
+      g.beginPath(); g.moveTo(x - 3, 128); g.quadraticCurveTo(x, 70, x + rnd(-28, 28), rnd(10, 70)); g.lineTo(x + 3, 128); g.fill();
+    }
+  });
+
+  const trees = [[-12, 6], [12, 8], [-15, 25], [14, 26], [-38, 12], [38, -8], [38, 18]];
+  const all = trees.slice();
+  for (let x = -62; x <= 62; x += 11) all.push([x + rnd(-3, 3), 52 + rnd(0, 6)], [x + rnd(-3, 3), -55 - rnd(0, 6)]);
+
+  const limb = new THREE.CylinderGeometry(0.5, 1, 1, 9);
+  limb.translate(0, 0.5, 0);
+  const wood = new THREE.InstancedMesh(limb, bark, all.length * 6), o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
+  let k = 0;
+  all.forEach(([x, z]) => {
+    o.position.set(x, 0, z); o.quaternion.identity(); o.scale.set(0.42, 4.2, 0.42); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
+    for (let b = 0; b < 5; b++) {
+      const a = b * 1.26 + rnd(-0.3, 0.3);
+      o.position.set(x, rnd(2.6, 3.8), z);
+      o.quaternion.setFromUnitVectors(up, new THREE.Vector3(Math.cos(a), rnd(0.6, 1.1), Math.sin(a)).normalize());
+      o.scale.set(0.17, rnd(1.9, 2.8), 0.17); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
+    }
+  });
+  wood.castShadow = wood.receiveShadow = true;
+  wood.frustumCulled = false;
+  scene.add(wood);
+  trees.forEach(([x, z]) => addBoxCollider(x, 1.9, z, 0.9, 3.8, 0.9));
+
+  const crown = (list, n, size) => foliageMesh(scene, cluster, size, size, list.length * n, (p, i) => {
+    const [x, z] = list[(i / n) | 0], a = rnd(0, 6.28), v = rnd(-1, 1), r = Math.cbrt(Math.random()), h = Math.sqrt(1 - v * v) * r;
+    p.position.set(x + Math.cos(a) * h * 3.1, 4.6 + v * r * 1.9, z + Math.sin(a) * h * 3.1);
+    p.rotation.set(rnd(-0.7, 0.7), rnd(0, 6.28), rnd(-0.5, 0.5));
+  }, true);
+  crown(trees, 160, 1.25);
+  crown(all.slice(7), 50, 2.2);
+
+  const spot = () => { let x, z; do { x = rnd(-53, 53); z = rnd(-46, 44); } while (!openGround(x, z)); return [x, z]; };
+  detail.push(foliageMesh(scene, blades, 0.6, 0.42, 1600, (p) => {
+    const [x, z] = spot(), s = rnd(0.5, 1.25);
+    p.position.set(x, 0, z); p.rotation.set(0, rnd(0, 6.28), 0); p.scale.setScalar(s);
+  }, false));
+  detail[0].onBeforeRender = () => { wind.value = performance.now() * 0.0015; };
+}
+
+function createElectronicsLab(scene) {
+  addArchBox(scene, new THREE.BoxGeometry(8.8, 4.2, 0.25), archMat.wall, -25.6, 2.1, 24.0, true, true);
+  addBoxCollider(-25.6, 2.1, 24.0, 8.8, 4.2, 0.25);
+
+  labEntranceDoor = addDoor(scene, { x: -25.5, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
+
+  // Workbenches with Oscilloscopes
+  for (let row = 0; row < 2; row++) {
+    const bz = 13.6 + row * 4.8;
+    addArchBox(scene, new THREE.BoxGeometry(7.2, 0.16, 1.15), archMat.desk, -25.6, 0.92, bz);
+    addBoxCollider(-25.6, 0.48, bz, 7.2, 0.96, 1.15);
+    for (let i = 0; i < 4; i++) {
+      const bx = -28.2 + i * 1.72;
+      addArchBox(scene, new THREE.BoxGeometry(0.95, 0.5, 0.52), archMat.metal, bx, 1.25, bz - 0.12);
+      addArchBox(scene, new THREE.BoxGeometry(0.66, 0.42, 0.045), archMat.blackboard, bx, 1.62, bz - 0.28, false, false);
+      addArchBox(scene, new THREE.BoxGeometry(0.48, 0.025, 0.025), archMat.tubeOn, bx, 1.62, bz - 0.245, false, false);
+    }
+  }
+
+  // Whiteboard on Lab Back Wall
+  addArchBox(scene, new THREE.BoxGeometry(2.6, 1.25, 0.08), archMat.switch, -25.5, 2.55, 23.82, false, false);
+  addArchBox(scene, new THREE.BoxGeometry(2.45, 1.1, 0.035), new THREE.MeshStandardMaterial({ color: 0xf4f1e8 }), -25.5, 2.55, 23.76, false, false);
+
+  const labSet = { on: true, lights: [], tubes: [], rockers: [] };
+  for (let i = 0; i < 2; i++) {
+    const x = -27.2 + i * 3.4;
+    labSet.tubes.push(addArchBox(scene, new THREE.BoxGeometry(1.8, 0.07, 0.12), archMat.tubeOn, x, 3.92, 16 + i * 4, false, false));
+    labSet.lights.push(addRoomLight(scene, x, 3.65, 16 + i * 4));
+  }
+  roomLights.push(labSet);
+  addLightSwitch(scene, -26.55, 1.45, 10.28, labSet, "Electronics Lab light switch");
+}
+
+function createClassroomFurniture(scene, x, z, y = 0, firstFloor = false) {
+  addDoor(scene, { x, y: y + 1.6, z: -16.1, width: 1.45, height: 2.55, label: firstFloor ? "1st Floor Classroom Front" : "Classroom Front Door" });
+  addDoor(scene, { x, y: y + 1.6, z: -24.0, width: 1.45, height: 2.55, label: firstFloor ? "1st Floor Classroom Rear" : "Classroom Rear Door" });
+
+  const boardX = x < 0 ? -4.36 : 4.36;
+  addArchBox(scene, new THREE.BoxGeometry(0.08, 1.4, 3.2), archMat.blackboard, boardX, y + 2.45, z, false, false);
+
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 3; c++) {
+      const dx = x - 2.3 + c * 2.3;
+      const dz = z - 1.6 + r * 2.4;
+      addArchBox(scene, new THREE.BoxGeometry(1.45, 0.12, 0.62), archMat.desk, dx, y + 0.92, dz);
+      for (const legX of [-0.58, 0.58]) {
+        addArchBox(scene, new THREE.BoxGeometry(0.07, 0.82, 0.07), archMat.iron, dx + legX, y + 0.43, dz);
+      }
+      addArchBox(scene, new THREE.BoxGeometry(1.5, 0.16, 0.34), archMat.desk, dx, y + 0.52, dz + 0.56);
+      addBoxCollider(dx, y + 0.48, dz + 0.25, 1.5, 0.95, 1.15);
+    }
+  }
+
+  const set = { on: true, lights: [], tubes: [], rockers: [] };
+  for (let i = 0; i < 2; i++) {
+    const tx = x - 1.6 + i * 3.2;
+    set.tubes.push(addArchBox(scene, new THREE.BoxGeometry(2.0, 0.06, 0.12), archMat.tubeOn, tx, y + 3.85, z, false, false));
+  }
+  set.lights.push(addRoomLight(scene, x, y + 3.55, z));
+  roomLights.push(set);
+  addLightSwitch(scene, x - 1.05, y + 1.4, -15.92, set, "Classroom light switch");
+
+  if (typeof createHumanCharacter === "function") {
+    for (let i = 0; i < 6; i++) {
+      const sx = x - 2.3 + (i % 3) * 2.3;
+      const sz = z - 1.6 + Math.floor(i / 3) * 2.4 + 0.54;
+      const npc = createHumanCharacter(scene, { shirtColor: [0xddd6c5, 0xc9d8e2, 0xe5d1b7][i % 3], pantColor: 0x26303a, label: "" });
+      npc.root.position.set(sx, y - 0.28, sz);
+      npc.root.scale.setScalar(0.84);
+      npc.root.rotation.y = Math.PI;
+      npc.leftLeg.rotation.x = -1.35;
+      npc.rightLeg.rotation.x = -1.35;
+      if (npc.leftLeg.knee) npc.leftLeg.knee.rotation.x = 1.42;
+      if (npc.rightLeg.knee) npc.rightLeg.knee.rotation.x = 1.42;
+      studentNPCs.push({ npc, baseY: y - 0.28, phase: i * 1.7 });
+    }
+  }
+}
+
+function buildInteriorDetails(scene) {
+  createElectronicsLab(scene);
+  createClassroomFurniture(scene, -8.5, -19.9, 0.3, false);
+  createClassroomFurniture(scene, 8.5, -19.9, 0.3, false);
+  createClassroomFurniture(scene, -8.5, -19.9, 4.4, true);
+  createClassroomFurniture(scene, 8.5, -19.9, 4.4, true);
+
+  for (const wx of [-20, 0, 22]) {
+    addWindow(scene, { x: wx, y: 2.72, z: -24.0, width: 2.15, height: 1.35 });
+    addWindow(scene, { x: wx, y: 6.62, z: -24.0, width: 2.15, height: 1.35 });
+  }
+
+  for (const dx of [-16, 16]) {
+    addDoor(scene, { x: dx, y: 1.6, z: -24.0, width: 1.45, height: 2.55, label: "Corridor Rear Door" });
+    addDoor(scene, { x: dx, y: 5.7, z: -24.0, width: 1.45, height: 2.55, label: "Upper Rear Door" });
+  }
 }
 
 function buildRainPuddlesAndHills(scene) {
   const d = new THREE.Object3D();
   const puddles = new THREE.InstancedMesh(
     new THREE.CircleGeometry(1, 20),
-    new THREE.MeshPhongMaterial({ color: 0x4d5c68, specular: 0xdde6ee, shininess: 110, transparent: true, opacity: 0.48, depthWrite: false }),
+    new THREE.MeshPhongMaterial({ color: 0x4d5c68, specular: 0xdde6ee, shininess: 110, transparent: true, opacity: 0.5, depthWrite: false }),
     70
   );
+  puddles.frustumCulled = false;
   let n = 0;
   for (let i = 1; n < 70 && i < 600; i++) {
     const x = Math.sin(i * 12.9898) * 34, z = Math.sin(i * 78.233) * 30;
@@ -338,12 +542,13 @@ function buildRainPuddlesAndHills(scene) {
   puddles.count = n;
   scene.add(puddles);
 
-  const hills = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 8), new THREE.MeshLambertMaterial({ color: 0x35543e }), 24);
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, r = 148 + (i % 3) * 14;
+  const hills = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 8), new THREE.MeshLambertMaterial({ color: 0x3f5c48 }), 26);
+  hills.frustumCulled = false;
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2, r = 150 + (i % 3) * 14;
     d.position.set(Math.cos(a) * r, -4, Math.sin(a) * r);
     d.rotation.set(0, 0, 0);
-    d.scale.set(32, 16 + ((i * 7) % 18), 32);
+    d.scale.set(30, 16 + ((i * 7) % 17), 30);
     d.updateMatrix();
     hills.setMatrixAt(i, d.matrix);
   }
@@ -359,18 +564,38 @@ function buildCampusWorld(scene) {
   const matFloor = new THREE.MeshLambertMaterial({ map: TextureCache["floor_tiles"] });
   const matPillar = new THREE.MeshLambertMaterial({ color: 0xf7f2e7 });
   const matGreenWall = new THREE.MeshLambertMaterial({ color: 0x2a593a });
-  const matPath = new THREE.MeshLambertMaterial({ map: TextureCache["concrete_path"], polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const matWood = new THREE.MeshLambertMaterial({ color: 0x6e4322 });
+  const matMetal = new THREE.MeshLambertMaterial({ color: 0x2f353d });
+  const matPlinth = new THREE.MeshLambertMaterial({ color: 0x5c5852 });
+  const matPath = new THREE.MeshLambertMaterial({
+    map: TextureCache["concrete_path"],
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
 
+  // Ground
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), matLaterite);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
+  // Distant Kerala Hills (ConeGeometry)
+  const hillGeo = new THREE.ConeGeometry(34, 18, 16);
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x295c34, roughness: 0.95 });
+  [[-65, -75], [0, -85], [68, -72], [-80, 15], [82, 20]].forEach((h) => {
+    const hill = new THREE.Mesh(hillGeo, hillMat);
+    hill.position.set(h[0], 8.5, h[1]);
+    scene.add(hill);
+  });
+
+  // Perimeter Walls
   createMesh(scene, new THREE.BoxGeometry(110, 3.2, 0.8), matGreenWall, 0, 1.6, 46, false, true, true);
   createMesh(scene, new THREE.BoxGeometry(110, 3.2, 0.8), matGreenWall, 0, 1.6, -48, false, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.8, 3.2, 94), matGreenWall, -55, 1.6, -1, false, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.8, 3.2, 94), matGreenWall, 55, 1.6, -1, false, true, true);
 
+  // Main U-Shaped Building
   createMesh(scene, new THREE.BoxGeometry(58, 0.3, 10), matFloor, 0, 0.16, -19, false, true, false);
   const northOpeningsGF = [
     { x: -20, w: 2.15, h: 1.35, sillH: 1.75 }, { x: -16, w: 1.45, h: 2.55, sillH: 0 },
@@ -379,7 +604,14 @@ function buildCampusWorld(scene) {
     { x: 22, w: 2.15, h: 1.35, sillH: 1.75 }
   ];
   buildWallWithOpenings(scene, -29, 29, 0.3, 3.9, -24, 0.5, matWall, northOpeningsGF, true);
-  buildWallWithOpenings(scene, -29, 29, 4.4, 3.9, -24, 0.5, matWall, northOpeningsGF, true);
+
+  const northOpeningsFF = [
+    { x: -20, w: 2.15, h: 1.35, sillH: 1.55 }, { x: -16, w: 1.45, h: 2.55, sillH: 0 },
+    { x: -8.5, w: 1.45, h: 2.55, sillH: 0 }, { x: 0, w: 2.15, h: 1.35, sillH: 1.55 },
+    { x: 8.5, w: 1.45, h: 2.55, sillH: 0 }, { x: 16, w: 1.45, h: 2.55, sillH: 0 },
+    { x: 22, w: 2.15, h: 1.35, sillH: 1.55 }
+  ];
+  buildWallWithOpenings(scene, -29, 29, 4.4, 3.9, -24, 0.5, matWall, northOpeningsFF, true);
 
   [-13, -4.2, 4.2, 13].forEach((px) => {
     createMesh(scene, new THREE.BoxGeometry(0.24, 3.9, 7.6), matWall, px, 2.25, -19.9, true, true, true);
@@ -390,6 +622,7 @@ function buildCampusWorld(scene) {
   buildWallWithOpenings(scene, -13, -4.2, 4.4, 3.9, -16.1, 0.24, matWall, [{ x: -8.5, w: 1.5, h: 2.6, sillH: 0 }], true);
   buildWallWithOpenings(scene, 4.2, 13, 4.4, 3.9, -16.1, 0.24, matWall, [{ x: 8.5, w: 1.5, h: 2.6, sillH: 0 }], true);
 
+  // First Floor Slab & Balconies
   createMesh(scene, new THREE.BoxGeometry(46.4, 0.36, 10), matFloor, -5.8, 4.22, -19, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(7.6, 0.36, 10), matFloor, 25.2, 4.22, -19, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(4.0, 0.36, 3.2), matFloor, 19.4, 4.22, -22.4, false, true, true);
@@ -398,12 +631,14 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.22, 1.05, 6.8), archMat.wall, 21.45, 4.95, -17.0, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 1.05, 6.8), archMat.wall, 17.35, 4.95, -17.0, true, true, true);
 
+  // Roof
   const northRoof = new THREE.Mesh(new THREE.BoxGeometry(60, 0.4, 12.6), matRoof);
   northRoof.position.set(0, 8.85, -19);
   northRoof.rotation.x = 0.12;
   northRoof.castShadow = true;
   scene.add(northRoof);
 
+  // Portico + College Sign
   createMesh(scene, new THREE.BoxGeometry(10, 0.34, 7.5), matFloor, 0, 0.18, -10.5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(10.4, 4.4, 7.8), matOrange, 0, 4.4, -10.5, true, true, true);
   const porticoRoof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 2.4, 4), matRoof);
@@ -412,66 +647,133 @@ function buildCampusWorld(scene) {
   porticoRoof.castShadow = true;
   scene.add(porticoRoof);
 
-  const signFrame = createMesh(scene, new THREE.BoxGeometry(9.0, 2.3, 0.26), new THREE.MeshLambertMaterial({ color: 0x261f18 }), 0, 5.2, -6.58, true, true, false);
-  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 2.0), new THREE.MeshBasicMaterial({ map: TextureCache["college_sign"] }));
-  signFace.position.set(0, 0, 0.14);
-  signFrame.add(signFace);
+  const signMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.6, 2.0),
+    new THREE.MeshBasicMaterial({ map: TextureCache["college_sign"], polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  );
+  signMesh.position.set(0, 5.2, -6.55);
+  scene.add(signMesh);
 
+  // Rectangular Front Verandah Balcony
+  createMesh(scene, new THREE.BoxGeometry(10, 0.38, 3.0), matFloor, -15, 4.2, -12.7, true, true, true);
+  const balconyRailMat = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.62 });
+  createMesh(scene, new THREE.BoxGeometry(10, 0.95, 0.22), balconyRailMat, -15, 4.85, -11.25, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -20, 4.85, -12.7, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -10, 4.85, -12.7, true, true, true);
+  for (const bx of [-19.5, -15, -10.5]) {
+    createMesh(scene, new THREE.BoxGeometry(0.34, 4.0, 0.34), matPillar, bx, 2.0, -12.7, true, true, true);
+  }
+
+  // West & East Wings
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, -30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, -25.5, 0.16, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, -25.5, 4.5, 5, false, true, false);
   buildWallWithOpenings(scene, -30, -21, 0.3, 4.1, 10, 0.45, matWall, [{ x: -25.5, w: 1.6, h: 2.7, sillH: 0 }], true);
   createMesh(scene, new THREE.BoxGeometry(0.45, 4.2, 14), matWall, -21.2, 2.1, 17, true, true, true);
+
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, 30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, 25.5, 0.16, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, 25.5, 4.5, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(8.5, 4.2, 0.5), matWall, 25.5, 2.1, 6, true, true, true);
 
-  createMesh(scene, new THREE.BoxGeometry(10, 0.38, 3.0), matFloor, -15, 4.2, -12.7, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(10, 0.95, 0.22), matOrange, -15, 4.85, -11.25, true, true, true);
-  for (let s = 0; s < 16; s++) {
-    const progress = (s + 1) / 16;
+  // Instanced Colonnade Pillars + Base/Top Caps
+  const pillarPositions = [
+    [-26, -14.3], [-18, -14.3], [-10, -14.3], [-4.6, -6.8], [4.6, -6.8],
+    [10, -14.3], [16.5, -14.3], [26, -14.3],
+    [-21.3, -8], [-21.3, 0], [-21.3, 8], [-21.3, 22],
+    [21.3, -8], [21.3, 0], [21.3, 8], [21.3, 16], [21.3, 22]
+  ];
+  const pillarGeo = new THREE.CylinderGeometry(0.32, 0.36, 4.2, 14);
+  const instPillars = new THREE.InstancedMesh(pillarGeo, matPillar, pillarPositions.length);
+  instPillars.castShadow = true;
+  instPillars.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  pillarPositions.forEach((pos, idx) => {
+    dummy.position.set(pos[0], 2.1, pos[1]);
+    dummy.updateMatrix();
+    instPillars.setMatrixAt(idx, dummy.matrix);
+    addBoxCollider(pos[0], 2.1, pos[1], 0.65, 4.2, 0.65);
+  });
+  scene.add(instPillars);
+
+  // Staircase + Landing + Handrails
+  const stepCount = 16;
+  for (let s = 0; s < stepCount; s++) {
+    const progress = (s + 1) / stepCount;
     const stepY = progress * 4.4;
     const stepZ = -13.6 - progress * 7.2;
     const stepThick = Math.min(0.28, Math.max(0.12, stepY));
     createMesh(scene, new THREE.BoxGeometry(3.4, stepThick, 0.52), matFloor, 19.4, stepY - stepThick / 2, stepZ, false, true, false);
   }
+  createMesh(scene, new THREE.BoxGeometry(3.6, 0.24, 2.6), matFloor, 19.4, 4.28, -22.1, false, true, false);
+
+  const stairSlopeAngle = Math.atan2(4.4, 7.2);
+  const stairSlopeLen = Math.hypot(4.4, 7.2);
+  const railLeft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, stairSlopeLen), matOrange);
+  railLeft.position.set(17.65, 3.12, -17.2);
+  railLeft.rotation.x = stairSlopeAngle;
+  scene.add(railLeft);
+  const railRight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, stairSlopeLen), matOrange);
+  railRight.position.set(21.15, 3.12, -17.2);
+  railRight.rotation.x = stairSlopeAngle;
+  scene.add(railRight);
+
   addBoxCollider(17.55, 2.8, -17.2, 0.25, 5.6, 7.4);
   addBoxCollider(21.25, 2.8, -17.2, 0.25, 5.6, 7.4);
+
+  // Ceiling Fans
+  [[-6, 3.9, -15.5], [6, 3.9, -15.5], [-25.5, 4.1, 17]].forEach((fc) => {
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(fc[0], fc[1], fc[2]);
+    fanGroup.add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.04, 0.18), matMetal));
+    fanGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 2.2), matMetal));
+    scene.add(fanGroup);
+    ceilingFans.push(fanGroup);
+  });
+
+  // Blackboards
+  const bbMat = new THREE.MeshBasicMaterial({ map: TextureCache["blackboard"], polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const bb1 = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.7), bbMat);
+  bb1.position.set(0, 2.2, -23.72);
+  scene.add(bb1);
+  const bb2 = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.7), bbMat);
+  bb2.position.set(0, 6.4, -23.72);
+  scene.add(bb2);
+
+  // Canteen & Water Tank
+  createMesh(scene, new THREE.BoxGeometry(4.2, 1.1, 1.6), matOrange, 25.5, 0.55, 14, false, true, true);
+  createMesh(scene, new THREE.BoxGeometry(3.2, 7.5, 3.2), matPillar, -36, 3.75, -28, false, true, true);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 2.6, 16), matOrange);
+  tank.position.set(-36, 8.8, -28);
+  scene.add(tank);
+
+  // Plinths & Walkways
+  createMesh(scene, new THREE.BoxGeometry(58.4, 0.24, 10.4), matPlinth, 0, 0.10, -19, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(9.4, 0.24, 38.4), matPlinth, -25.5, 0.10, 5, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(9.4, 0.24, 38.4), matPlinth, 25.5, 0.10, 5, false, true, false);
 
   const mainWalkway = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 46), matPath);
   mainWalkway.rotation.x = -Math.PI / 2; mainWalkway.position.set(0, 0.04, 16); mainWalkway.receiveShadow = true; scene.add(mainWalkway);
   const crossWalkway = new THREE.Mesh(new THREE.PlaneGeometry(44, 3.4), matPath);
   crossWalkway.rotation.x = -Math.PI / 2; crossWalkway.position.set(0, 0.065, 8); crossWalkway.receiveShadow = true; scene.add(crossWalkway);
-  createMesh(scene, new THREE.BoxGeometry(4.2, 1.1, 1.6), matOrange, 25.5, 0.55, 14, false, true, true);
-  createMesh(scene, new THREE.BoxGeometry(3.2, 7.5, 3.2), matPillar, -36, 3.75, -28, false, true, true);
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 2.6, 16), matOrange);
-  tank.position.set(-36, 8.8, -28); scene.add(tank);
 
-  labEntranceDoor = addDoor(scene, { x: -25.5, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab", openAngle: -1.35 });
-  for (const wx of [-20, 0, 22]) {
-    addWindow(scene, { x: wx, y: 2.72, z: -24.0 });
-    addWindow(scene, { x: wx, y: 6.62, z: -24.0 });
-  }
-  const labSet = { on: true, lights: [], tubes: [], rockers: [] };
-  const lLight = new THREE.PointLight(0xffe5b2, 1.3, 14, 1.7);
-  lLight.position.set(-25.5, 3.6, 17);
-  scene.add(lLight);
-  labSet.lights.push(lLight);
-  labSet.tubes.push(addArchBox(scene, new THREE.BoxGeometry(1.8, 0.07, 0.12), archMat.tubeOn, -25.5, 3.92, 17, false, false));
-  roomLights.push(labSet);
-  addLightSwitch(scene, -26.55, 1.45, 10.28, labSet, "Electronics Lab Lights");
-
-  [[-6, 3.9, -15.5], [6, 3.9, -15.5], [-25.5, 4.1, 17]].forEach((fc) => {
-    const fg = new THREE.Group();
-    fg.position.set(fc[0], fc[1], fc[2]);
-    fg.add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.04, 0.18), archMat.metal));
-    fg.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 2.2), archMat.metal));
-    scene.add(fg);
-    ceilingFans.push(fg);
+  // Window Sunshades
+  [-20, 0, 22].forEach((wx) => {
+    createMesh(scene, new THREE.BoxGeometry(2.6, 0.14, 0.55), matOrange, wx, 3.35, -24.45, true, true, false);
+    createMesh(scene, new THREE.BoxGeometry(2.6, 0.14, 0.55), matOrange, wx, 7.45, -24.45, true, true, false);
   });
 
-  buildCoconutTrees(scene);
+  const capGeo = new THREE.BoxGeometry(0.84, 0.24, 0.84);
+  const instBaseCaps = new THREE.InstancedMesh(capGeo, matPlinth, pillarPositions.length);
+  const instTopCaps = new THREE.InstancedMesh(capGeo, matOrange, pillarPositions.length);
+  pillarPositions.forEach((pos, idx) => {
+    dummy.position.set(pos[0], 0.28, pos[1]); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); instBaseCaps.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(pos[0], 4.05, pos[1]); dummy.updateMatrix(); instTopCaps.setMatrixAt(idx, dummy.matrix);
+  });
+  scene.add(instBaseCaps, instTopCaps);
+
+  buildInteriorDetails(scene);
+  buildFoliage(scene, matWood);
   buildRainPuddlesAndHills(scene);
 }
 
