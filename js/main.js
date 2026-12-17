@@ -60,31 +60,39 @@ function formatTime(sec) {
 function applyMood() {
   const [top, low, sun, power] = MOODS[season - 1];
   if (!sky) {
-    sky = new THREE.Mesh(
-      new THREE.SphereGeometry(350, 24, 16),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } },
-        vertexShader: "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `uniform vec3 top,low; varying vec3 p;
-          float h(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
-          float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-          void main(){vec3 d=normalize(p);float y=max(d.y,0.);vec3 c=mix(low,top,pow(y,.6));
-          vec2 v=d.xz/(y+.18)*2.2;float f=.55*n(v)+.28*n(v*2.3)+.17*n(v*5.1);
-          c=mix(c,mix(low,vec3(1.),.65),smoothstep(.5,.8,f)*smoothstep(0.,.2,y));
-          float s=max(dot(d,normalize(vec3(48.,72.,42.))),0.);c+=vec3(1.,.85,.55)*(pow(s,600.)*1.5+pow(s,12.)*.22);
-          gl_FragColor=vec4(c,1.);}`
-      })
-    );
+    sky = new THREE.Mesh(new THREE.SphereGeometry(350, 32, 20), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() },
+        sunColor: { value: new THREE.Color() }, uTime: { value: 0 }, uRain: { value: 0 },
+        sunDir: { value: new THREE.Vector3(.42, .62, .66).normalize() } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 top,low,sunColor,sunDir; uniform float uTime,uRain; varying vec3 vDir;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+        float fbm(vec2 p){float v=0.,a=.52;for(int i=0;i<5;i++){v+=noise(p)*a;p=p*2.03+vec2(13.1,7.7);a*=.5;}return v;}
+        void main(){vec3 d=normalize(vDir);float h=clamp(d.y*.5+.5,0.,1.);float horizon=pow(1.-abs(d.y),5.);
+          vec3 skyCol=mix(low,top,pow(max(d.y,0.),.62));
+          skyCol=mix(skyCol,low*1.22,horizon*.48);
+          vec2 uv=d.xz/(max(d.y+.16,.12))*2.15;uv+=vec2(uTime*.008,-uTime*.003);
+          float cloud=fbm(uv)+.32*fbm(uv*2.4+vec2(uTime*.012,0.));
+          float coverage=mix(.73,.48,uRain);float cloudMask=smoothstep(coverage,coverage+.23,cloud)*smoothstep(-.12,.18,d.y);
+          vec3 cloudCol=mix(low*1.05,vec3(.94,.97,1.),.62);cloudCol=mix(cloudCol,vec3(.58,.66,.72),uRain*.58);
+          skyCol=mix(skyCol,cloudCol,cloudMask*.88);
+          float sunDot=max(dot(d,normalize(sunDir)),0.);float disc=smoothstep(.99935,.99982,sunDot);
+          float halo=pow(sunDot,18.)*.18+pow(sunDot,5.)*.07;
+          skyCol+=sunColor*(disc*2.0+halo)*(1.-uRain*.72);
+          skyCol+=sunColor*horizon*.12*(1.-uRain*.35);
+          gl_FragColor=vec4(skyCol,1.);}`
+    }));
     scene.add(sky);
   }
-  sky.material.uniforms.top.value.set(top);
-  sky.material.uniforms.low.value.set(low);
+  const u = sky.material.uniforms;
+  u.top.value.set(top); u.low.value.set(low); u.sunColor.value.set(sun);
+  u.uRain.value = isRaining ? 1 : (season === 1 || season === 3 ? .22 : 0);
   scene.fog.color.set(low);
-  sunLight.color.set(sun);
-  sunLight.intensity = power;
-  hemiLight.intensity = 0.8;
+  scene.fog.density = isRaining ? (gfxSettings.quality === 'smooth' ? .011 : .0088) : (season === 5 ? .0072 : .0058);
+  sunLight.color.set(sun); sunLight.intensity = power * (isRaining ? .68 : 1);
+  hemiLight.color.set(top); hemiLight.groundColor.set(0x35483e); hemiLight.intensity = isRaining ? .62 : .9;
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -95,8 +103,8 @@ function applyGraphicsSettings() {
   if (q === "supersmooth") { pixelScale = 0.58; fogDensity = 0.011; shadowMapSize = 512; }
   else if (q === "smooth") { pixelScale = 0.72; fogDensity = 0.009; shadowMapSize = 512; }
   else if (q === "balanced") { pixelScale = Math.min(dpr, 0.95); fogDensity = 0.0068; shadowMapSize = 1024; }
-  else if (q === "hd") { pixelScale = Math.min(dpr, 1.25); fogDensity = 0.0055; shadowMapSize = 1024; }
-  else if (q === "hdr") { pixelScale = Math.min(dpr, 1.65); fogDensity = 0.0045; shadowMapSize = 2048; }
+  else if (q === "hd") { pixelScale = Math.min(dpr, 1.15); fogDensity = 0.0055; shadowMapSize = 1536; }
+  else if (q === "hdr") { pixelScale = Math.min(dpr, 1.3); fogDensity = 0.0045; shadowMapSize = 2048; }
 
   const high = (q === "hd" || q === "hdr");
   const allowRoomLights = (q === "balanced" || q === "hd" || q === "hdr");
@@ -107,16 +115,20 @@ function applyGraphicsSettings() {
   }
   renderer.setPixelRatio(pixelScale);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = high ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  renderer.toneMapping = (q === "balanced" || high) ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
   renderer.toneMappingExposure = q === "hdr" ? 1.18 : 1.05;
   if (scene.fog) scene.fog.density = fogDensity;
 
-  const shOn = gfxSettings.shadows === "on";
+  const shOn = gfxSettings.shadows === "on" && q !== "smooth" && q !== "supersmooth";
   renderer.shadowMap.enabled = shOn;
   renderer.shadowMap.type = high ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
   sunLight.castShadow = shOn;
-  sunLight.shadow.bias = -0.00025;
-  sunLight.shadow.normalBias = 0.025;
+  sunLight.shadow.bias = -0.00012;
+  sunLight.shadow.normalBias = high ? 0.012 : 0.02;
+  sunLight.shadow.camera.left = -52; sunLight.shadow.camera.right = 52;
+  sunLight.shadow.camera.top = 52; sunLight.shadow.camera.bottom = -52;
+  sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 125;
+  sunLight.shadow.radius = high ? 4 : 2;
   if (shOn && sunLight.shadow.mapSize.width !== shadowMapSize) {
     sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
@@ -158,6 +170,8 @@ function setChapter(idx) {
   isRaining = season === 1 ? (idx >= 8 && idx <= 10) : (season === 3 || (season === 5 && idx >= 8));
   $("hud-weather").textContent = isRaining ? "കാലാവസ്ഥ: മഴ (തെന്നുന്ന പ്രതലം)" : "കാലാവസ്ഥ: തെളിഞ്ഞത്";
   if (rainParticles) rainParticles.visible = isRaining;
+  if (typeof updateRainVisuals === "function") updateRainVisuals(isRaining, performance.now() * 0.001);
+  if (sky) sky.material.uniforms.uRain.value = isRaining ? 1 : 0;
 }
 
 function chooseSeason(n) {
@@ -665,14 +679,19 @@ function animate(now) {
     $("stealth-pct").textContent = `${Math.round(stealthAlert)}%`;
 
     if (isRaining && rainParticles) {
-      const posAttr = rainParticles.geometry.attributes.position;
-      for (let i = 0; i < posAttr.count; i++) {
-        let ry = posAttr.getY(i) - 22 * dt;
-        if (ry < 0) ry = 22;
-        posAttr.setY(i, ry);
+      const posAttr = rainParticles.geometry.attributes.position, speeds = rainParticles.userData.speeds;
+      for (let i = 0; i < speeds.length; i++) {
+        const k = i * 2, fall = speeds[i] * dt;
+        let y1 = posAttr.getY(k) - fall, y2 = posAttr.getY(k + 1) - fall;
+        let x1 = posAttr.getX(k) - fall * .22, x2 = posAttr.getX(k + 1) - fall * .22;
+        let z1 = posAttr.getZ(k) + fall * .08, z2 = posAttr.getZ(k + 1) + fall * .08;
+        if (y1 < 0) { x1 = (Math.random() - .5) * 92; y1 = 24 + Math.random() * 5; z1 = (Math.random() - .5) * 92; x2 = x1 - .22; y2 = y1 - .95; z2 = z1 + .08; }
+        posAttr.setXYZ(k, x1, y1, z1); posAttr.setXYZ(k + 1, x2, y2, z2);
       }
       posAttr.needsUpdate = true;
     }
+    if (sky) sky.material.uniforms.uTime.value = now * .001;
+    if (typeof updateRainVisuals === "function") updateRainVisuals(isRaining, now * .001);
 
     if (Math.hypot(playerState.x - CHAPTERS[currentChapterIdx].target.x, playerState.z - CHAPTERS[currentChapterIdx].target.z) < 2.2) triggerInteraction();
     if (missionBeacon) missionBeacon.rotation.y += 1.8 * dt;

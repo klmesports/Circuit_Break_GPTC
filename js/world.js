@@ -372,17 +372,21 @@ function foliageMesh(scene, tex, w, h, count, place, shadows) {
 }
 
 function buildFoliage(scene, bark) {
+  // Shared alpha-tested atlases keep the richer foliage to a small number of draw calls.
   const cluster = canvasTex(256, (g) => {
-    for (let i = 0; i < 90; i++) {
-      const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * 100;
-      leafShape(g, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(14, 26), rnd(0, 6.28), `hsl(${rnd(85,125)},${rnd(45,65)}%,${rnd(20,42)}%)`);
+    for (let i = 0; i < 150; i++) {
+      const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 105;
+      leafShape(g, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(12, 25), a + rnd(-0.8, 0.8),
+        `hsl(${rnd(88,137)},${rnd(42,68)}%,${rnd(17,39)}%)`);
     }
   });
   const blades = canvasTex(128, (g) => {
-    for (let i = 0; i < 28; i++) {
-      const x = rnd(30, 98);
-      g.fillStyle = `hsl(${rnd(75,110)},50%,${rnd(24,46)}%)`;
-      g.beginPath(); g.moveTo(x - 3, 128); g.quadraticCurveTo(x, 70, x + rnd(-28, 28), rnd(10, 70)); g.lineTo(x + 3, 128); g.fill();
+    g.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 46; i++) {
+      const x = rnd(18, 110), lean = rnd(-28, 28), w = rnd(1.5, 4.5);
+      g.fillStyle = `hsl(${rnd(78,126)},${rnd(42,66)}%,${rnd(19,43)}%)`;
+      g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + lean * .3, 66, x + lean, rnd(7, 64));
+      g.quadraticCurveTo(x + lean * .2, 94, x + w, 128); g.fill();
     }
   });
 
@@ -390,38 +394,70 @@ function buildFoliage(scene, bark) {
   const all = trees.slice();
   for (let x = -62; x <= 62; x += 11) all.push([x + rnd(-3, 3), 52 + rnd(0, 6)], [x + rnd(-3, 3), -55 - rnd(0, 6)]);
 
-  const limb = new THREE.CylinderGeometry(0.5, 1, 1, 9);
-  limb.translate(0, 0.5, 0);
-  const wood = new THREE.InstancedMesh(limb, bark, all.length * 6), o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
-  let k = 0;
-  all.forEach(([x, z]) => {
-    o.position.set(x, 0, z); o.quaternion.identity(); o.scale.set(0.42, 4.2, 0.42); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
-    for (let b = 0; b < 5; b++) {
-      const a = b * 1.26 + rnd(-0.3, 0.3);
-      o.position.set(x, rnd(2.6, 3.8), z);
-      o.quaternion.setFromUnitVectors(up, new THREE.Vector3(Math.cos(a), rnd(0.6, 1.1), Math.sin(a)).normalize());
-      o.scale.set(0.17, rnd(1.9, 2.8), 0.17); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
+  // Layered tapered trunks and naturally splayed secondary limbs, all instanced.
+  const limb = new THREE.CylinderGeometry(.18, .42, 1, 7, 1);
+  limb.translate(0, .5, 0);
+  const branchCount = all.length * 10;
+  const wood = new THREE.InstancedMesh(limb, bark, branchCount), o = new THREE.Object3D();
+  const up = new THREE.Vector3(0, 1, 0); let k = 0;
+  all.forEach(([x, z], ti) => {
+    const height = ti < trees.length ? rnd(4.7, 6.1) : rnd(5.2, 7.2);
+    o.position.set(x, 0, z); o.quaternion.identity(); o.scale.set(.72, height, .72); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
+    // Bark ridges / buttress-like lower roots.
+    for (let r = 0; r < 3; r++) {
+      const a = r * Math.PI * 2 / 3 + ti * .71;
+      o.position.set(x + Math.cos(a) * .27, .16, z + Math.sin(a) * .27);
+      o.quaternion.setFromUnitVectors(up, new THREE.Vector3(Math.cos(a) * .55, 1, Math.sin(a) * .55).normalize());
+      o.scale.set(.19, .9, .19); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
     }
+    for (let b = 0; b < 5; b++) {
+      const a = b * 1.256 + rnd(-.22, .22), rise = rnd(.55, .95), len = rnd(1.8, 3.0);
+      o.position.set(x, height * rnd(.57, .78), z);
+      o.quaternion.setFromUnitVectors(up, new THREE.Vector3(Math.cos(a) * .9, rise, Math.sin(a) * .9).normalize());
+      o.scale.set(.12, len, .12); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
+    }
+    o.position.set(x, height * .82, z); o.quaternion.identity(); o.scale.set(.16, height * .22, .16); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
   });
-  wood.castShadow = wood.receiveShadow = true;
-  wood.frustumCulled = false;
-  scene.add(wood);
+  wood.count = k; wood.castShadow = wood.receiveShadow = true; wood.frustumCulled = false; scene.add(wood);
   trees.forEach(([x, z]) => addBoxCollider(x, 1.9, z, 0.9, 3.8, 0.9));
 
-  const crown = (list, n, size) => foliageMesh(scene, cluster, size, size, list.length * n, (p, i) => {
-    const [x, z] = list[(i / n) | 0], a = rnd(0, 6.28), v = rnd(-1, 1), r = Math.cbrt(Math.random()), h = Math.sqrt(1 - v * v) * r;
-    p.position.set(x + Math.cos(a) * h * 3.1, 4.6 + v * r * 1.9, z + Math.sin(a) * h * 3.1);
-    p.rotation.set(rnd(-0.7, 0.7), rnd(0, 6.28), rnd(-0.5, 0.5));
+  const crown = (list, n, size, tall = false) => foliageMesh(scene, cluster, size, size, list.length * n, (p, i) => {
+    const [x, z] = list[(i / n) | 0];
+    const a = rnd(0, Math.PI * 2), v = rnd(-1, 1), r = Math.cbrt(Math.random()), h = Math.sqrt(1 - v * v) * r;
+    p.position.set(x + Math.cos(a) * h * (tall ? 2.1 : 3.0), (tall ? 5.3 : 5.0) + v * r * (tall ? 2.5 : 1.8), z + Math.sin(a) * h * (tall ? 2.1 : 3.0));
+    p.rotation.set(rnd(-.85, .85), rnd(0, 6.28), rnd(-.75, .75));
+    p.scale.setScalar(rnd(.72, 1.28));
   }, true);
-  crown(trees, 160, 1.25);
-  crown(all.slice(7), 50, 2.2);
+  crown(trees, 210, 1.35, true);
+  crown(all.slice(7), 64, 2.15, false);
 
-  const spot = () => { let x, z; do { x = rnd(-53, 53); z = rnd(-46, 44); } while (!openGround(x, z)); return [x, z]; };
-  detail.push(foliageMesh(scene, blades, 0.6, 0.42, 1600, (p) => {
-    const [x, z] = spot(), s = rnd(0.5, 1.25);
-    p.position.set(x, 0, z); p.rotation.set(0, rnd(0, 6.28), 0); p.scale.setScalar(s);
-  }, false));
-  detail[0].onBeforeRender = () => { wind.value = performance.now() * 0.0015; };
+  // Grass sampling uses openGround() plus conservative clearances around paths/building footprint.
+  const safeGrass = (x, z) => openGround(x, z) &&
+    !(Math.abs(x) < 33 && z > -27 && z < -11) &&
+    !(Math.abs(x) < 4.2 && z > -10 && z < 41) &&
+    !(Math.abs(x) > 18.5 && Math.abs(x) < 32 && z > -17 && z < 27) &&
+    !(Math.abs(z - 9) < 2.5 && Math.abs(x) < 24);
+  const grassGeo = new THREE.PlaneGeometry(.42, .82, 1, 2);
+  grassGeo.translate(0, .41, 0);
+  const grassMat = new THREE.MeshLambertMaterial({ map: blades, transparent: true, alphaTest: .35, side: THREE.DoubleSide });
+  grassMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = wind;
+    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed.x += sin(uT * 1.15 + position.x * 3.0 + instanceMatrix[3].x * .7) * .11 * uv.y;');
+  };
+  const grass = new THREE.InstancedMesh(grassGeo, grassMat, 1900), dummy = new THREE.Object3D(), col = new THREE.Color();
+  let gi = 0, tries = 0;
+  while (gi < 1900 && tries++ < 12000) {
+    const x = rnd(-53, 53), z = rnd(-46, 44);
+    if (!safeGrass(x, z)) continue;
+    const scale = rnd(.55, 1.35);
+    dummy.position.set(x, .015, z); dummy.rotation.set(rnd(-.12, .12), rnd(0, Math.PI * 2), rnd(-.08, .08));
+    dummy.scale.set(scale, scale * rnd(.72, 1.3), scale); dummy.updateMatrix(); grass.setMatrixAt(gi, dummy.matrix);
+    grass.setColorAt(gi, col.setHSL(rnd(.22, .34), rnd(.35, .62), rnd(.22, .39))); gi++;
+  }
+  grass.count = gi; grass.frustumCulled = false; grass.receiveShadow = false; scene.add(grass);
+  detail.push(grass);
+  detail[0].onBeforeRender = () => { wind.value = performance.now() * .0015; };
 }
 
 function createElectronicsLab(scene) {
@@ -521,38 +557,65 @@ function buildInteriorDetails(scene) {
   }
 }
 
+let puddleMesh = null, rainRippleMesh = null;
 function buildRainPuddlesAndHills(scene) {
   const d = new THREE.Object3D();
-  const puddles = new THREE.InstancedMesh(
-    new THREE.CircleGeometry(1, 20),
-    new THREE.MeshPhongMaterial({ color: 0x4d5c68, specular: 0xdde6ee, shininess: 110, transparent: true, opacity: 0.5, depthWrite: false }),
-    70
-  );
-  puddles.frustumCulled = false;
-  let n = 0;
-  for (let i = 1; n < 70 && i < 600; i++) {
+  puddleMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28),
+    new THREE.MeshPhongMaterial({ color: 0x718896, specular: 0xeaf7ff, shininess: 145, transparent: true, opacity: .38, depthWrite: false }), 84);
+  puddleMesh.frustumCulled = false; let n = 0;
+  for (let i = 1; n < 84 && i < 900; i++) {
     const x = Math.sin(i * 12.9898) * 34, z = Math.sin(i * 78.233) * 30;
     if (!openGround(x, z)) continue;
-    d.position.set(x, 0.07, z);
-    d.rotation.set(-Math.PI / 2, 0, i);
-    d.scale.set(0.5 + (i % 5) * 0.3, 0.3 + (i % 3) * 0.25, 1);
-    d.updateMatrix();
-    puddles.setMatrixAt(n++, d.matrix);
+    d.position.set(x, .075, z); d.rotation.set(-Math.PI / 2, 0, i);
+    d.scale.set(.42 + (i % 5) * .34, .24 + (i % 3) * .28, 1); d.updateMatrix(); puddleMesh.setMatrixAt(n++, d.matrix);
   }
-  puddles.count = n;
-  scene.add(puddles);
+  puddleMesh.count = n; puddleMesh.visible = false; scene.add(puddleMesh);
 
-  const hills = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 8), new THREE.MeshLambertMaterial({ color: 0x3f5c48 }), 26);
-  hills.frustumCulled = false;
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2, r = 150 + (i % 3) * 14;
-    d.position.set(Math.cos(a) * r, -4, Math.sin(a) * r);
-    d.rotation.set(0, 0, 0);
-    d.scale.set(30, 16 + ((i * 7) % 17), 30);
-    d.updateMatrix();
-    hills.setMatrixAt(i, d.matrix);
+  // A small instanced pool of expanding concentric rings; updated only during rain.
+  const ringGeo = new THREE.RingGeometry(.78, 1, 20);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xc5e4ef, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
+  rainRippleMesh = new THREE.InstancedMesh(ringGeo, ringMat, 24); rainRippleMesh.frustumCulled = false;
+  rainRippleMesh.userData.phases = Array.from({ length: 24 }, (_, i) => i / 24);
+  rainRippleMesh.userData.centres = Array.from({ length: 24 }, (_, i) => [Math.sin(i * 17.13) * 31, .09, Math.cos(i * 9.71) * 29]);
+  rainRippleMesh.visible = false; scene.add(rainRippleMesh);
+
+  // Three nested, irregular terrain ribbons form distant Kerala-style mountain ridges.
+  const ridgeMat = [0x45634e, 0x385744, 0x29483e].map((c, i) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, flatShading: false, fog: true }));
+  for (let layer = 0; layer < 3; layer++) {
+    const segments = 180, radial = 10, inner = 112 + layer * 12, outer = inner + 24;
+    const verts = [], indices = [];
+    for (let j = 0; j <= segments; j++) {
+      const a = j / segments * Math.PI * 2;
+      const wave = Math.sin(a * (5 + layer) + layer * 1.7) * 5 + Math.sin(a * 11 + layer) * 2.1 + Math.cos(a * 3 - layer) * 3.2;
+      for (let r = 0; r <= radial; r++) {
+        const t = r / radial, radius = inner + (outer - inner) * t;
+        const peak = 11 + layer * 5 + wave + Math.sin(a * 17 + t * 5) * (1.2 + layer * .35);
+        const fade = Math.sin(t * Math.PI * .82) * .5 + .5;
+        const y = -3 + peak * fade + Math.sin(a * 23 + t * 8) * 1.15;
+        verts.push(Math.cos(a) * radius, y, Math.sin(a) * radius);
+        if (j < segments && r < radial) {
+          const q = j * (radial + 1) + r, q2 = q + radial + 1;
+          indices.push(q, q2, q + 1, q + 1, q2, q2 + 1);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); geo.setIndex(indices); geo.computeVertexNormals();
+    const ridge = new THREE.Mesh(geo, ridgeMat[layer]); ridge.frustumCulled = false; ridge.receiveShadow = true; scene.add(ridge);
   }
-  scene.add(hills);
+}
+
+function updateRainVisuals(active, time) {
+  if (puddleMesh) puddleMesh.visible = !!active;
+  if (!rainRippleMesh) return;
+  rainRippleMesh.visible = !!active;
+  if (!active) return;
+  const o = new THREE.Object3D(), centres = rainRippleMesh.userData.centres, phases = rainRippleMesh.userData.phases;
+  for (let i = 0; i < centres.length; i++) {
+    const phase = (phases[i] + time * .42) % 1, scale = .12 + phase * .9;
+    o.position.set(centres[i][0], centres[i][1], centres[i][2]); o.rotation.set(-Math.PI / 2, 0, i * 1.7);
+    o.scale.set(scale, scale * .7, 1); o.updateMatrix(); rainRippleMesh.setMatrixAt(i, o.matrix);
+  }
+  rainRippleMesh.instanceMatrix.needsUpdate = true;
 }
 
 function buildCampusWorld(scene) {
@@ -579,15 +642,6 @@ function buildCampusWorld(scene) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-
-  // Distant Kerala Hills (ConeGeometry)
-  const hillGeo = new THREE.ConeGeometry(34, 18, 16);
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x295c34, roughness: 0.95 });
-  [[-65, -75], [0, -85], [68, -72], [-80, 15], [82, 20]].forEach((h) => {
-    const hill = new THREE.Mesh(hillGeo, hillMat);
-    hill.position.set(h[0], 8.5, h[1]);
-    scene.add(hill);
-  });
 
   // Perimeter Walls
   createMesh(scene, new THREE.BoxGeometry(110, 3.2, 0.8), matGreenWall, 0, 1.6, 46, false, true, true);
@@ -778,18 +832,16 @@ function buildCampusWorld(scene) {
 }
 
 function initRainSystem(scene) {
-  const count = 300;
-  const geo = new THREE.BufferGeometry();
-  const positions = new Float32Array(count * 3);
+  const count = 520, positions = new Float32Array(count * 6), speeds = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * 90;
-    positions[i * 3 + 1] = Math.random() * 24;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+    const x = (Math.random() - .5) * 92, y = Math.random() * 28, z = (Math.random() - .5) * 92;
+    const k = i * 6; positions[k] = x; positions[k + 1] = y; positions[k + 2] = z;
+    positions[k + 3] = x - .22; positions[k + 4] = y - .95; positions[k + 5] = z + .08;
+    speeds[i] = 15 + Math.random() * 13;
   }
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  rainParticles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xcce6ff, size: 0.16, transparent: true, opacity: 0.65 }));
-  rainParticles.visible = false;
-  scene.add(rainParticles);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  rainParticles = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xc9e6f5, transparent: true, opacity: .48, depthWrite: false }));
+  rainParticles.userData.speeds = speeds; rainParticles.visible = false; rainParticles.frustumCulled = false; scene.add(rainParticles);
 }
 
 function batchStaticWorldMeshes(scene, dynamicRoots) {
