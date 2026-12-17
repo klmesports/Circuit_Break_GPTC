@@ -1,9 +1,9 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Configuration & Story Data
- * KLM Esports | Version 2.0.0
+ * KLM Esports | Version 2.2.0
  */
 
-const ASSET_VERSION = "v2.0.0";
+const ASSET_VERSION = "v2.2.0";
 const CACHE_NAME = "klm-gptc-" + ASSET_VERSION;
 const RESOURCE_CACHE_NAME = "klm-gptc-resources-" + ASSET_VERSION;
 
@@ -31,25 +31,228 @@ const LOADING_TIPS = [
 ];
 
 const CAST = [
-  ["Shreyas", 2, 0x1f6f8b],
-  ["Aliyar", 3, 0x6b4c9a],
-  ["Ajayan", 3, 0x3c6e47],
-  ["Haris (K Mon)", 4, 0xb5452f],
-  ["Sabu", 5, 0x8a6d1d],
-  ["Keshu", 5, 0x2d4f8f]
+  ["Shreyas", 2, 0xa7c7d9],
+  ["Aliyar", 3, 0xe8dfc8],
+  ["Ajayan", 3, 0xb54b30],
+  ["Haris (K Mon)", 4, 0x184b48],
+  ["Sabu", 5, 0x36312e],
+  ["Keshu", 5, 0x36312e]
 ];
 
-// Lobby and role swap looks: [shirt, pants, skin, hair size]
-const LOOKS = {
-  default: [0xd8d3c4, 0x1e2229, 0xb97a55, 1],
-  "Abin": [0x8e3b46, 0x2f4a6d, 0xc68a62, 1.03],
-  "Bibin Raj": [0x5d7290, 0x25364f, 0xa96f4b, 0.98],
-  "Muhammed Ishaque": [0x2f6b5a, 0x23262b, 0xc99470, 1.06],
-  "Akshay": [0xc9a24a, 0x31343c, 0xb07650, 1]
+// Photo-accurate character appearance profiles (Adarsh = default)
+const DEFAULT_LOOK = {
+  skinTone: 0xb87c56,
+  hairStyle: "wavyMessy",
+  hairColor: 0x141210,
+  mustache: "thin",
+  beardStyle: "none",
+  hasGlasses: false,
+  hasBraces: true,
+  hasScar: false,
+  shirtColor: 0x36312e,
+  shirtPattern: "darkCheckered",
+  collarStyle: "open",
+  sleeveLength: "threeQuarter",
+  pantColor: 0x1f2126,
+  pantPattern: "fadedBlack",
+  shoeColor: 0x1c1e22,
+  heightScale: 1.02,
+  buildScale: 0.94,
+  hasBackpack: true,
+  hasIdCard: true,
+  hasWatch: false,
+  hasChain: false
 };
-CAST.forEach(([name, , color], i) => {
-  LOOKS[name] = [color, 0x1a1e24, [0xc18760, 0xa66c49, 0xcf9a74][i % 3], 0.98 + (i % 3) * 0.03];
-});
+
+const LOOKS = {
+  default: { ...DEFAULT_LOOK },
+  "Abin": {
+    skinTone: 0xbd825a,
+    hairStyle: "sideSweptThick",
+    hairColor: 0x12100f,
+    mustache: "medium",
+    beardStyle: "stubble",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0x5a5042,
+    shirtPattern: "corduroy",
+    collarStyle: "buttoned",
+    sleeveLength: "long",
+    pantColor: 0x22262d,
+    pantPattern: "darkTrouser",
+    shoeColor: 0x202226,
+    heightScale: 1.0,
+    buildScale: 1.0,
+    hasBackpack: false,
+    hasIdCard: true,
+    hasWatch: false,
+    hasChain: false
+  },
+  "Bibin Raj": {
+    skinTone: 0x8a5638,
+    hairStyle: "curlyAfro",
+    hairColor: 0x111010,
+    mustache: "thin",
+    beardStyle: "none",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0x9bc0d9,
+    shirtPattern: "linenBlue",
+    collarStyle: "open",
+    sleeveLength: "long",
+    pantColor: 0xe8e2d2,
+    pantPattern: "creamMundu",
+    shoeColor: 0x3a2c22,
+    heightScale: 1.0,
+    buildScale: 0.90,
+    hasBackpack: false,
+    hasIdCard: true,
+    hasWatch: false,
+    hasChain: false
+  },
+  "Muhammed Ishaque": {
+    skinTone: 0x8f593c,
+    hairStyle: "taperFade",
+    hairColor: 0x131110,
+    mustache: "thin",
+    beardStyle: "none",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0xdccbb0,
+    shirtPattern: "creamUniform",
+    collarStyle: "buttoned",
+    sleeveLength: "short",
+    pantColor: 0x1c2026,
+    pantPattern: "darkTrouser",
+    shoeColor: 0x16181c,
+    heightScale: 0.99,
+    buildScale: 0.95,
+    hasBackpack: false,
+    hasIdCard: true,
+    hasWatch: false,
+    hasChain: false
+  },
+  "Akshay": {
+    skinTone: 0x88543a,
+    hairStyle: "shortCurly",
+    hairColor: 0x121010,
+    mustache: "medium",
+    beardStyle: "jawTrim",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: true,
+    shirtColor: 0xd6d4ce,
+    shirtPattern: "greyPattern",
+    collarStyle: "open",
+    sleeveLength: "short",
+    pantColor: 0x1e2128,
+    pantPattern: "darkTrouser",
+    shoeColor: 0x1b1d22,
+    heightScale: 0.98,
+    buildScale: 1.15,
+    hasBackpack: false,
+    hasIdCard: true,
+    hasWatch: false,
+    hasChain: false
+  },
+  "Shreyas": {
+    skinTone: 0x9b6344,
+    hairStyle: "shortWavy",
+    hairColor: 0x131110,
+    mustache: "none",
+    beardStyle: "none",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0xa7c7d9,
+    shirtPattern: "blueStripe",
+    collarStyle: "open",
+    sleeveLength: "short",
+    pantColor: 0x1c222a,
+    pantPattern: "darkTrouser",
+    shoeColor: 0x22262e,
+    heightScale: 1.01,
+    buildScale: 1.10,
+    hasBackpack: true,
+    hasIdCard: true,
+    hasWatch: false,
+    hasChain: false
+  },
+  "Aliyar": {
+    skinTone: 0xa9714d,
+    hairStyle: "sideSweptNeat",
+    hairColor: 0x121010,
+    mustache: "thick",
+    beardStyle: "stubble",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0xe8dfc8,
+    shirtPattern: "creamUniform",
+    collarStyle: "buttoned",
+    sleeveLength: "short",
+    pantColor: 0x191d24,
+    pantPattern: "darkTrouser",
+    shoeColor: 0x181a1f,
+    heightScale: 1.03,
+    buildScale: 0.89,
+    hasBackpack: true,
+    hasIdCard: true,
+    hasWatch: true,
+    hasChain: false
+  },
+  "Ajayan": {
+    skinTone: 0xb67b54,
+    hairStyle: "curtains",
+    hairColor: 0x141210,
+    mustache: "medium",
+    beardStyle: "goatee",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0xb54b30,
+    shirtPattern: "grungePlaid",
+    collarStyle: "open",
+    sleeveLength: "threeQuarter",
+    pantColor: 0x6c8fb2,
+    pantPattern: "blueJeans",
+    shoeColor: 0xd8d5cc,
+    heightScale: 1.02,
+    buildScale: 0.94,
+    hasBackpack: true,
+    hasIdCard: true,
+    hasWatch: true,
+    hasChain: false
+  },
+  "Haris (K Mon)": {
+    skinTone: 0xcfa07a,
+    hairStyle: "shortWavy",
+    hairColor: 0x111010,
+    mustache: "medium",
+    beardStyle: "goatee",
+    hasGlasses: false,
+    hasBraces: false,
+    hasScar: false,
+    shirtColor: 0x184b48,
+    shirtPattern: "tealStripe",
+    collarStyle: "open",
+    sleeveLength: "short",
+    pantColor: 0x1a1e24,
+    pantPattern: "darkTrouser",
+    shoeColor: 0x1c1f24,
+    heightScale: 1.0,
+    buildScale: 1.0,
+    hasBackpack: true,
+    hasIdCard: true,
+    hasWatch: false,
+    hasChain: true
+  },
+  "Sabu": { ...DEFAULT_LOOK },
+  "Keshu": { ...DEFAULT_LOOK }
+};
 
 const MOODS = [
   [0x6c7882, 0xb4bec3, 0xdbe3ec, 0.95], // S1: Overcast monsoon

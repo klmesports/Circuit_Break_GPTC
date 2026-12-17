@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.0.5 (GLSL Sky Shader, Sun, Sunlight & Shadow Camera Restored)
+ * KLM Esports | Version 2.2.0 (GLSL Sky Shader, Sun, Sunlight & Organic Character Joint Animation)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -566,6 +566,12 @@ function animate(now) {
   if (inLobby && playerChar) {
     playerChar.root.position.set(0, 0, 4);
     playerChar.root.rotation.y = Math.sin(now / 1400) * 0.5;
+    playerChar.upperBody.position.y = 0.90 + Math.sin(now * 0.0022) * 0.010;
+    playerChar.head.rotation.y = Math.sin(now * 0.0013) * 0.08;
+    playerChar.leftArm.rotation.x = Math.sin(now * 0.0018) * 0.04;
+    playerChar.rightArm.rotation.x = -Math.sin(now * 0.0018) * 0.04;
+    if (playerChar.leftArm.elbow) playerChar.leftArm.elbow.rotation.x = -0.14;
+    if (playerChar.rightArm.elbow) playerChar.rightArm.elbow.rotation.x = -0.14;
     camera.position.set(0.6, 1.75, 8.4);
     camera.lookAt(0, 0.7, 4);
   } else if (gameRunning) {
@@ -622,10 +628,11 @@ function animate(now) {
     if (inputMag > 0.08) playerState.yaw = Math.atan2(playerState.vx, playerState.vz);
     playerChar.root.rotation.y = playerState.yaw;
 
-    // Player Locomotion Animation (Arms & Legs)
+    // Player Locomotion & Natural Joint Animation
     const speedRatio = Math.min(1.2, Math.hypot(playerState.vx, playerState.vz) / 6.5);
     const inAir = !playerState.isGrounded;
-    const targetHipY = playerState.isCrouching ? 0.62 : (inAir ? 0.94 : 0.88 - Math.abs(Math.sin(now * 0.026)) * 0.035 * speedRatio);
+    const idleBreath = inputMag <= 0.08 ? Math.sin(now * 0.0024) * 0.010 : 0;
+    const targetHipY = playerState.isCrouching ? 0.62 : (inAir ? 0.94 : 0.88 - Math.abs(Math.sin(now * 0.026)) * 0.035 * speedRatio + idleBreath);
     playerChar.upperBody.position.y += (targetHipY + 0.04 - playerChar.upperBody.position.y) * 0.25;
     playerChar.upperBody.rotation.x += ((playerState.isCrouching ? 1.15 : 0.18 * speedRatio) - playerChar.upperBody.rotation.x) * 0.25;
     const strideFreq = speedBoostTimer > 0 ? 0.018 : 0.0145;
@@ -638,6 +645,8 @@ function animate(now) {
     if (playerChar.rightLeg.knee) playerChar.rightLeg.knee.rotation.x = kneeBase + Math.max(0, swing * 0.75);
     playerChar.leftArm.rotation.x = (playerState.isCrouching ? -0.7 : -0.2 * speedRatio) - swing * 0.82;
     playerChar.rightArm.rotation.x = (playerState.isCrouching ? -0.7 : -0.2 * speedRatio) + swing * 0.82;
+    if (playerChar.leftArm.elbow) playerChar.leftArm.elbow.rotation.x = -0.16 - Math.max(0, -swing * 0.45) - (playerState.isCrouching ? 0.32 : 0);
+    if (playerChar.rightArm.elbow) playerChar.rightArm.elbow.rotation.x = -0.16 - Math.max(0, swing * 0.45) - (playerState.isCrouching ? 0.32 : 0);
 
     // Faculty Patrol & Stealth Detection
     let maxAlert = 0;
