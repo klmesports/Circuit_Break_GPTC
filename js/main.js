@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.2.0 (GLSL Sky Shader, Sun, Sunlight & Organic Character Joint Animation)
+ * KLM Esports | Version 2.3.0 (FBX Characters & Animations Integrated)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -356,7 +356,6 @@ function showBoard() {
   $("board-screen").classList.remove("hidden");
 }
 
-// Radar
 const radarCanvas = $("radar-canvas");
 const radarCtx = radarCanvas.getContext("2d");
 function drawRadar() {
@@ -377,7 +376,6 @@ function drawRadar() {
   }
 }
 
-// Gadgets
 function useSquadAssist() {
   if (gadgets.squad <= 0) return;
   gadgets.squad--; $("count-squad").textContent = gadgets.squad; sfx.playBoost();
@@ -400,28 +398,11 @@ $("btn-squad").onclick = useSquadAssist;
 $("btn-phone").onclick = useSmartphoneJam;
 $("btn-buzzer").onclick = useBuzzerDecoy;
 
-// Subtitle & Voice Controls
-$("btn-read-obj").onclick = () => {
-  const ch = CHAPTERS[currentChapterIdx];
-  if (ch && ch.objective) speakMalayalam(ch.objective, true);
-};
-$("btn-replay-voice").onclick = () => {
-  const txt = $("dialogue-text").textContent;
-  if (txt) speakMalayalam(txt, true);
-};
-$("btn-close-subtitle").onclick = () => {
-  subtitlesDismissed = true;
-  clearTimeout(dialogueTimeout);
-  $("dialogue-box").classList.add("hidden");
-  $("subtitle-reopen").classList.add("visible");
-};
-$("subtitle-reopen").onclick = () => {
-  subtitlesDismissed = false;
-  $("subtitle-reopen").classList.remove("visible");
-  $("dialogue-box").classList.remove("hidden");
-};
+$("btn-read-obj").onclick = () => { const ch = CHAPTERS[currentChapterIdx]; if (ch && ch.objective) speakMalayalam(ch.objective, true); };
+$("btn-replay-voice").onclick = () => { const txt = $("dialogue-text").textContent; if (txt) speakMalayalam(txt, true); };
+$("btn-close-subtitle").onclick = () => { subtitlesDismissed = true; clearTimeout(dialogueTimeout); $("dialogue-box").classList.add("hidden"); $("subtitle-reopen").classList.add("visible"); };
+$("subtitle-reopen").onclick = () => { subtitlesDismissed = false; $("subtitle-reopen").classList.remove("visible"); $("dialogue-box").classList.remove("hidden"); };
 
-// Controls
 const keys = {};
 let joyVector = { x: 0, y: 0 }, joyTouchId = null, camTouchId = null, lastCamX = 0, lastCamY = 0, isDragging = false, lastMX = 0, lastMY = 0;
 window.addEventListener("keydown", (e) => {
@@ -443,7 +424,6 @@ window.addEventListener("mousemove", (e) => {
   lastMX = e.clientX; lastMY = e.clientY;
 });
 
-// UI Wiring
 async function switchTab(tab) {
   ["settings", "graphics", "storage"].forEach((t) => {
     $("tab-btn-" + t).classList.toggle("active", t === tab);
@@ -487,7 +467,6 @@ document.querySelectorAll("#cam-mode-row .seg-btn").forEach((b) => b.onclick = (
   if (playerChar) playerChar.root.visible = !playerState.firstPerson;
 });
 
-// Touch Events
 $("joystick-zone").addEventListener("touchstart", (e) => { e.preventDefault(); joyTouchId = e.changedTouches[0].identifier; }, { passive: false });
 $("joystick-zone").addEventListener("touchmove", (e) => {
   e.preventDefault();
@@ -518,7 +497,6 @@ $("tbtn-jump").addEventListener("touchstart", (e) => { e.preventDefault(); if (p
 $("tbtn-interact").addEventListener("touchstart", (e) => { e.preventDefault(); if (gameRunning) triggerInteraction(); });
 $("tbtn-door").addEventListener("touchstart", (e) => { e.preventDefault(); if (gameRunning) triggerInteraction(); });
 
-// Main Loop
 const camVec = new THREE.Vector3();
 let lastTime = performance.now(), fpsFrames = 0, fpsLast = performance.now(), frameCount = 0;
 function animate(now) {
@@ -533,8 +511,8 @@ function animate(now) {
   }
 
   ceilingFans.forEach((f) => f.rotation.y += 6.5 * dt);
+  if (typeof updateCharacterMixers === "function") updateCharacterMixers(dt);
 
-  // Doors & Windows Animation
   for (let i = 0; i < animatedDoors.length; i++) {
     const d = animatedDoors[i];
     d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * Math.min(1, dt * 5.5);
@@ -549,29 +527,10 @@ function animate(now) {
     });
   }
 
-  // Rafeek Sirajudeen Idle Teaching Animation
-  if (rafeekSirNPC && rafeekSirNPC.teaching) {
-    const t = now * 0.001;
-    rafeekSirNPC.rightArm.rotation.x = -0.45 + Math.sin(t * 1.8) * 0.28;
-    rafeekSirNPC.head.rotation.x = Math.sin(t * 0.8) * 0.035;
-  }
-
-  // Friends Subtle Idle Motion
-  squadNPCs.forEach((s, i) => {
-    const t = now * 0.001 + i;
-    s.upperBody.position.y = 0.90 + Math.sin(t * 1.6) * 0.015;
-    s.head.rotation.y = Math.sin(t * 0.7) * 0.12;
-  });
-
   if (inLobby && playerChar) {
     playerChar.root.position.set(0, 0, 4);
     playerChar.root.rotation.y = Math.sin(now / 1400) * 0.5;
-    playerChar.upperBody.position.y = 0.90 + Math.sin(now * 0.0022) * 0.010;
-    playerChar.head.rotation.y = Math.sin(now * 0.0013) * 0.08;
-    playerChar.leftArm.rotation.x = Math.sin(now * 0.0018) * 0.04;
-    playerChar.rightArm.rotation.x = -Math.sin(now * 0.0018) * 0.04;
-    if (playerChar.leftArm.elbow) playerChar.leftArm.elbow.rotation.x = -0.14;
-    if (playerChar.rightArm.elbow) playerChar.rightArm.elbow.rotation.x = -0.14;
+    if (playerChar.setAnimState) playerChar.setAnimState("idle");
     camera.position.set(0.6, 1.75, 8.4);
     camera.lookAt(0, 0.7, 4);
   } else if (gameRunning) {
@@ -580,21 +539,14 @@ function animate(now) {
     if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) $("chip-chaya").classList.remove("active"); }
     if (cctvDisabledTimer > 0) { cctvDisabledTimer -= dt; if (cctvDisabledTimer <= 0) { $("chip-cctv").textContent = "CCTV സജീവം"; $("chip-cctv").classList.remove("active"); } }
 
-    // Ghost Path Recording (Season 1)
     ghostSampleAccum += dt;
     if (season === 1 && ghostSampleAccum >= 0.35) {
       ghostSampleAccum = 0;
       if (recordedGhostPath.length < 180) {
-        recordedGhostPath.push([
-          Number(playerState.x.toFixed(2)),
-          Number(playerState.y.toFixed(2)),
-          Number(playerState.z.toFixed(2)),
-          Number(playerState.yaw.toFixed(2))
-        ]);
+        recordedGhostPath.push([Number(playerState.x.toFixed(2)), Number(playerState.y.toFixed(2)), Number(playerState.z.toFixed(2)), Number(playerState.yaw.toFixed(2))]);
       }
     }
 
-    // Top 1 Ghost Replay Playback
     if (ghostChar && season === 1 && Array.isArray(topGhostFrames) && topGhostFrames.length > 0) {
       const fIdx = Math.min(topGhostFrames.length - 1, Math.floor(elapsedSec / 0.35));
       const frame = topGhostFrames[fIdx];
@@ -628,31 +580,21 @@ function animate(now) {
     if (inputMag > 0.08) playerState.yaw = Math.atan2(playerState.vx, playerState.vz);
     playerChar.root.rotation.y = playerState.yaw;
 
-    // Player Locomotion & Natural Joint Animation
-    const speedRatio = Math.min(1.2, Math.hypot(playerState.vx, playerState.vz) / 6.5);
-    const inAir = !playerState.isGrounded;
-    const idleBreath = inputMag <= 0.08 ? Math.sin(now * 0.0024) * 0.010 : 0;
-    const targetHipY = playerState.isCrouching ? 0.62 : (inAir ? 0.94 : 0.88 - Math.abs(Math.sin(now * 0.026)) * 0.035 * speedRatio + idleBreath);
-    playerChar.upperBody.position.y += (targetHipY + 0.04 - playerChar.upperBody.position.y) * 0.25;
-    playerChar.upperBody.rotation.x += ((playerState.isCrouching ? 1.15 : 0.18 * speedRatio) - playerChar.upperBody.rotation.x) * 0.25;
-    const strideFreq = speedBoostTimer > 0 ? 0.018 : 0.0145;
-    const swing = (!inAir && inputMag > 0.08) ? Math.sin(now * strideFreq) * (playerState.isCrouching ? 0.44 : 0.72) * speedRatio : 0;
-    const thighBase = playerState.isCrouching ? -0.7 : 0;
-    const kneeBase = playerState.isCrouching ? 1.25 : 0;
-    playerChar.leftLeg.position.y = targetHipY; playerChar.rightLeg.position.y = targetHipY;
-    playerChar.leftLeg.rotation.x = thighBase + swing; playerChar.rightLeg.rotation.x = thighBase - swing;
-    if (playerChar.leftLeg.knee) playerChar.leftLeg.knee.rotation.x = kneeBase + Math.max(0, -swing * 0.75);
-    if (playerChar.rightLeg.knee) playerChar.rightLeg.knee.rotation.x = kneeBase + Math.max(0, swing * 0.75);
-    playerChar.leftArm.rotation.x = (playerState.isCrouching ? -0.7 : -0.2 * speedRatio) - swing * 0.82;
-    playerChar.rightArm.rotation.x = (playerState.isCrouching ? -0.7 : -0.2 * speedRatio) + swing * 0.82;
-    if (playerChar.leftArm.elbow) playerChar.leftArm.elbow.rotation.x = -0.16 - Math.max(0, -swing * 0.45) - (playerState.isCrouching ? 0.32 : 0);
-    if (playerChar.rightArm.elbow) playerChar.rightArm.elbow.rotation.x = -0.16 - Math.max(0, swing * 0.45) - (playerState.isCrouching ? 0.32 : 0);
+    if (playerChar.setAnimState) {
+      if (inputMag <= 0.08) playerChar.setAnimState("idle");
+      else if (speedBoostTimer > 0 && !playerState.isCrouching) playerChar.setAnimState("run");
+      else playerChar.setAnimState("walk");
+    }
 
-    // Faculty Patrol & Stealth Detection
     let maxAlert = 0;
     for (let i = 0; i < facultyNPCs.length; i++) {
       const f = facultyNPCs[i];
-      if (f.distractedTimer > 0) { f.distractedTimer -= dt; f.root.rotation.y += 2.5 * dt; continue; }
+      if (f.distractedTimer > 0) {
+        f.distractedTimer -= dt;
+        f.root.rotation.y += 2.5 * dt;
+        if (f.setAnimState) f.setAnimState("idle");
+        continue;
+      }
       const tx = f.targetEnd ? f.x2 : f.x1, tz = f.targetEnd ? f.z2 : f.z1;
       const dx = tx - f.root.position.x, dz = tz - f.root.position.z;
       const dist = Math.hypot(dx, dz);
@@ -661,9 +603,7 @@ function animate(now) {
         f.root.position.x += (dx / dist) * f.speed * dt;
         f.root.position.z += (dz / dist) * f.speed * dt;
         f.root.rotation.y = Math.atan2(dx, dz);
-        const fSwing = Math.sin(now * 0.01) * 0.45;
-        f.leftLeg.rotation.x = fSwing; f.rightLeg.rotation.x = -fSwing;
-        f.leftArm.rotation.x = -fSwing * 0.6; f.rightArm.rotation.x = fSwing * 0.6;
+        if (f.setAnimState) f.setAnimState("walk");
       }
       if (cctvDisabledTimer <= 0 && Math.abs(f.y - playerState.y) < 1.8) {
         const px = playerState.x - f.root.position.x, pz = playerState.z - f.root.position.z;
@@ -720,7 +660,6 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
-// Launch -> Loading -> Lobby
 async function bootAfterLaunch() {
   $("launch-screen").classList.add("hidden");
   document.body.classList.add("launched");
@@ -739,8 +678,11 @@ async function bootAfterLaunch() {
     });
   }
   $("loader-status").textContent = "Building Varenga-Style Campus...";
-  $("loader-fill").style.width = "60%"; $("loader-pct").textContent = "60%";
+  $("loader-fill").style.width = "50%"; $("loader-pct").textContent = "50%";
   buildCampusWorld(scene);
+  $("loader-status").textContent = "Loading 3D Characters (FBX)...";
+  $("loader-fill").style.width = "70%"; $("loader-pct").textContent = "70%";
+  await preloadFBXAssets();
   initCharactersAndNPCs(scene);
   initRainSystem(scene);
   $("loader-fill").style.width = "90%"; $("loader-pct").textContent = "90%";
