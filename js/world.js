@@ -483,7 +483,7 @@ function createElectronicsLab(scene) {
   addArchBox(scene, new THREE.BoxGeometry(8.8, 4.2, 0.25), archMat.wall, -25.6, 2.1, 24.0, true, true);
   addBoxCollider(-25.6, 2.1, 24.0, 8.8, 4.2, 0.25);
 
-  labEntranceDoor = addDoor(scene, { x: -23.6, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
+  labEntranceDoor = addDoor(scene, { x: -22.2, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
 
   // Workbenches with Oscilloscopes
   for (let row = 0; row < 2; row++) {
@@ -509,7 +509,7 @@ function createElectronicsLab(scene) {
     labSet.lights.push(addRoomLight(scene, x, 3.65, 16 + i * 4));
   }
   roomLights.push(labSet);
-  addLightSwitch(scene, -24.65, 1.45, 10.28, labSet, "Electronics Lab light switch");
+  addLightSwitch(scene, -23.25, 1.45, 10.28, labSet, "Electronics Lab light switch");
 }
 
 function createClassroomFurniture(scene, x, z, y = 0, firstFloor = false) {
@@ -825,11 +825,16 @@ function buildCampusWorld(scene) {
   // Single continuous tiled interior floor (aligned to ground-floor plane y=0.30).
   createMesh(scene, new THREE.BoxGeometry(8.6, 0.12, 12.2), canteenTile, cx, 0.24, 12.2, false, true, false);
 
-  // Rear wall (z=18.5): sealed cleanly with a single service window only.
+  // Rear wall (z=18.5): service window + rear access door with clearance.
   buildWallWithOpenings(scene, 21.35, 29.85, 0.3, ch, 18.5, 0.30, canteenWall,
     [
+      { x: 22.55, w: 1.65, h: 2.65, sillH: 0 },
       { x: 25.55, w: 3.7, h: 1.05, sillH: 1.25 }
     ], true);
+  addDoor(scene, {
+    x: 22.55, y: 1.575, z: 18.5, width: 1.36, height: 2.55,
+    label: "Canteen rear entrance", openAngle: -1.28, doorMat: archMat.wood
+  });
 
   // West wall (x=21.5): sealed along the rear portion, with a wide unobstructed
   // side walkway opening (z=6..11) so the player can enter from the side too.
@@ -837,10 +842,10 @@ function buildCampusWorld(scene) {
   // Overhead lintel above side entry opening (no collider blocking player).
   createMesh(scene, new THREE.BoxGeometry(0.30, 0.90, 5.2), canteenWall, 21.5, 3.42, 8.6, false, true, false);
 
-  // Wide front entrance (z=6.0) with a hinged wooden door on the left pier.
+  // Wide front entrance (z=6.0) with hinged door set to the east jamb so center lane stays open.
   addDoor(scene, {
-    x: 23.2, y: 1.575, z: 6.0, width: 1.45, height: 2.55,
-    label: "Canteen entrance", openAngle: -1.30, doorMat: archMat.wood
+    x: 28.1, y: 1.575, z: 6.0, width: 1.35, height: 2.55,
+    label: "Canteen entrance", openAngle: 1.25, doorMat: archMat.wood
   });
 
   // Serving counter tucked against the rear service window.
