@@ -769,7 +769,6 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, -30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, -25.5, 0.16, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, -25.5, 4.5, 5, false, true, false);
-  buildWallWithOpenings(scene, -30, -21, 0.3, 4.1, 10, 0.45, matWall, [{ x: -25.5, w: 1.6, h: 2.7, sillH: 0 }], true);
   // Stop the old east-wing divider at the rear edge of the canteen. The canteen's
   // own west wall replaces the overlapping legacy segment, avoiding duplicate
   // meshes/colliders along the interior walkway.
@@ -783,10 +782,6 @@ function buildCampusWorld(scene) {
   // their meshes nor their AABB colliders cross the walking lane.
   // Keep only narrow front piers; the 6.5 m central aperture has no wall mesh
   // or AABB collider, giving the player a direct, unobstructed courtyard entry.
-  createMesh(scene, new THREE.BoxGeometry(0.75, 4.2, 0.5), matWall, 21.875, 2.1, 6, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(0.75, 4.2, 0.5), matWall, 29.125, 2.1, 6, true, true, true);
-  // Overhead lintel only: its bottom is above the player clearance envelope.
-  createMesh(scene, new THREE.BoxGeometry(6.5, 1.0, 0.5), matWall, 25.5, 3.8, 6, true, true, true);
 
   // Complete side-wing walls with retained access openings to the existing lab and service areas.
   [-1,1].forEach(side => {
