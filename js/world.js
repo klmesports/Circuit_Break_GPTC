@@ -921,10 +921,11 @@ function buildCampusWorld(scene) {
   });
   scene.add(instPillars);
 
-  // Staircase landing / board wall: enclose unwalkable side portions, keep only walkable under-stair opening open
-  createMesh(scene, new THREE.BoxGeometry(0.95, 3.85, 0.32), archMat.wall, 17.82, 2.22, -14.2, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(0.95, 3.85, 0.32), archMat.wall, 20.98, 2.22, -14.2, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(2.35, 1.05, 0.32), archMat.wall, 19.4, 3.62, -14.2, true, true, true);
+  // Under-stair visual barrier wall: marks the low/blocked under-stair zone while leaving the far end open
+  createMesh(scene, new THREE.BoxGeometry(3.4, 2.25, 5.2), archMat.wall, 19.4, 1.125, -16.8, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.42, 4.15, 0.42), archMat.wall, 17.55, 2.35, -14.2, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.42, 4.15, 0.42), archMat.wall, 21.25, 2.35, -14.2, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(2.35, 1.25, 0.42), archMat.wall, 19.4, 3.55, -14.2, true, true, true);
   addDoor(scene, {
     x: 19.4, y: 1.58, z: -14.2, width: 1.55, height: 2.55,
     label: "Stair landing door", openAngle: -1.30, doorMat: archMat.wood
