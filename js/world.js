@@ -734,12 +734,24 @@ function buildCampusWorld(scene) {
   signMesh.position.set(0, 5.2, -6.55);
   scene.add(signMesh);
 
-  // Rectangular Front Verandah Balcony
+  // Front verandah balcony.
   createMesh(scene, new THREE.BoxGeometry(10, 0.38, 3.0), matFloor, -15, 4.2, -12.7, true, true, true);
   const balconyRailMat = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.62 });
   createMesh(scene, new THREE.BoxGeometry(10, 0.95, 0.22), balconyRailMat, -15, 4.85, -11.25, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -20, 4.85, -12.7, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -10, 4.85, -12.7, true, true, true);
+
+  // Full-width rear first-floor landing, aligned with the rear classroom doors.
+  // The slab top is at y=4.40, matching the upper corridor floor exactly.
+  createMesh(scene, new THREE.BoxGeometry(58.4, 0.36, 5.2), matFloor, 0, 4.22, -26.65, true, true, true);
+  // Continuous outer parapet with open circulation at the building-side door line.
+  createMesh(scene, new THREE.BoxGeometry(58.4, 0.95, 0.22), balconyRailMat, 0, 4.875, -29.12, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 5.2), balconyRailMat, -29.08, 4.875, -26.65, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 5.2), balconyRailMat, 29.08, 4.875, -26.65, true, true, true);
+  // Short return/parapet sections at the wall ends prevent unsafe side falls.
+  [-24, -16, -8, 0, 8, 16, 24].forEach((px) => {
+    createMesh(scene, new THREE.BoxGeometry(0.18, 0.95, 0.18), balconyRailMat, px, 4.875, -29.12, true, true, true);
+  });
   for (const bx of [-19.5, -15, -10.5]) {
     createMesh(scene, new THREE.BoxGeometry(0.34, 4.0, 0.34), matPillar, bx, 2.0, -12.7, true, true, true);
   }
@@ -754,7 +766,10 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, 30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, 25.5, 0.16, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, 25.5, 4.5, 5, false, true, false);
-  createMesh(scene, new THREE.BoxGeometry(8.5, 4.2, 0.5), matWall, 25.5, 2.1, 6, true, true, true);
+  // Entry wall is intentionally split around a wide, collision-free canteen doorway.
+  createMesh(scene, new THREE.BoxGeometry(2.55, 4.2, 0.5), matWall, 22.525, 2.1, 6, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(2.55, 4.2, 0.5), matWall, 28.475, 2.1, 6, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(3.4, 1.15, 0.5), matWall, 25.5, 3.625, 6, true, true, true);
 
   // Complete side-wing walls with retained access openings to the existing lab and service areas.
   [-1,1].forEach(side => {
@@ -793,10 +808,13 @@ function buildCampusWorld(scene) {
   createMesh(scene,new THREE.BoxGeometry(6.3,.18,.82),matWood,cx,1.28,cz-3.0,true,true,true);
   createMesh(scene,new THREE.BoxGeometry(6.3,1.05,.16),canteenTrim,cx,.72,cz-3.35,true,true,true);
   [-1.9,1.9].forEach(dx=>{
-    createMesh(scene,new THREE.BoxGeometry(1.45,.14,.62),matWood,cx+dx,.88,cz-5.8,true,true,true);
-    [-.58,.58].forEach(ox=>createMesh(scene,new THREE.BoxGeometry(.08,.82,.08),matMetal,cx+dx+ox,.43,cz-5.8,false,true,true));
+    createMesh(scene,new THREE.BoxGeometry(1.45,.14,.62),matWood,cx+dx,.88,cz+.55,true,true,true);
+    [-.58,.58].forEach(ox=>createMesh(scene,new THREE.BoxGeometry(.08,.82,.08),matMetal,cx+dx+ox,.43,cz+.55,false,true,true));
   });
   createMesh(scene,new THREE.BoxGeometry(5.4,.62,.16),canteenTrim,cx,3.0,cz-cd/2-.1,false,true,false);
+  // Open-front canopy projects over the customer approach without blocking entry.
+  createMesh(scene,new THREE.BoxGeometry(cw+1.25,.18,1.65),canteenTrim,cx,3.88,cz-cd/2-.15,false,true,false);
+  [-3.65,3.65].forEach(dx => createMesh(scene,new THREE.BoxGeometry(.16,3.55,.16),matPillar,cx+dx,2.05,cz-cd/2-.25,true,true,true));
 
   // Instanced Colonnade Pillars + Base/Top Caps
   const pillarPositions = [

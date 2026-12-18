@@ -38,8 +38,10 @@ function getFloorHeightAt(x, z, currentY) {
     if (currentY >= stairH - 0.85) return stairH;
   }
   const inMainUpper = x >= -29.2 && x <= 29.2 && z >= -24.2 && z <= -13.8;
+  // Rear balcony landing, continuous with the first-floor corridor and door thresholds.
+  const inRearLanding = x >= -29.35 && x <= 29.35 && z >= -29.35 && z <= -23.75;
   const inRectBalcony = x >= -20.2 && x <= -9.8 && z >= -14.3 && z <= -11.1;
-  if ((inMainUpper || inRectBalcony) && currentY >= 3.75) return 4.4;
+  if ((inMainUpper || inRectBalcony || inRearLanding) && currentY >= 3.75) return 4.4;
 
   // Roof decks on the two side wings. Slight tolerance keeps a landing stable at seams.
   const inWestRoof = x >= -30.15 && x <= -20.85 && z >= -14.2 && z <= 27.0;
