@@ -39,7 +39,7 @@ let gameRunning = false, inLobby = false, heroName = "default";
 let elapsedSec = 0, penaltyCount = 0, stealthAlert = 0, speedBoostTimer = 0, cctvDisabledTimer = 0, isRaining = false;
 let recordedGhostPath = [], ghostSampleAccum = 0;
 let gfxSettings = { quality: "smooth", fps: 60, shadows: "off" };
-let touchModeState = "AUTO", wasRunningBeforeSettings = false;
+let touchModeState = (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || ("ontouchstart" in window)) ? "ON" : "AUTO", wasRunningBeforeSettings = false;
 let dialogueTimeout = null, subtitlesDismissed = false, tipTimer = null;
 
 try { const s = localStorage.getItem("KLM_GPTC_GFX"); if (s) gfxSettings = { ...gfxSettings, ...JSON.parse(s) }; } catch (e) {}
@@ -227,14 +227,20 @@ function startMission() {
   if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, CHAPTERS[0]);
   setChapter(0);
   gameRunning = true;
+  if (typeof touchModeState !== "undefined" && touchModeState === "AUTO") touchModeState = "ON";
   updateTouchVisibility();
   showDialogue(getDisplayName(), "ഓറഞ്ച് പോർട്ടിക്കോയ്ക്ക് അടുത്ത് അബിനും ബിബിൻ രാജും കാത്തുനിൽക്കുന്നുണ്ട്, വേഗം ചെല്ലാം!");
 }
 
 function updateTouchVisibility() {
-  const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+  const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
   const show = touchModeState === "ON" || (touchModeState === "AUTO" && isTouch);
-  $("touch-controls").classList.toggle("hidden", !(show && gameRunning));
+  const tc = $("touch-controls");
+  if (tc) {
+    tc.classList.toggle("hidden", !(show && gameRunning));
+    tc.style.display = (show && gameRunning) ? "block" : "none";
+    tc.style.zIndex = "999";
+  }
   document.querySelectorAll("#touch-mode-row .seg-btn").forEach((b) => b.classList.toggle("selected", b.dataset.touch === touchModeState));
 }
 
