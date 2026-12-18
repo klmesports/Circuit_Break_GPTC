@@ -135,9 +135,9 @@ async function preloadFBXAssets() {
     loadFBXFile(loader, "./models/student.fbx"),
     loadFBXFile(loader, "./models/sir.fbx"),
     loadFBXFile(loader, "./models/madam.fbx"),
-    loadFBXFile(loader, "./models/idle.fbx"),
-    loadFBXFile(loader, "./models/walk.fbx"),
-    loadFBXFile(loader, "./models/run.fbx")
+    loadFBXFile(loader, "./models/Unarmed%20Idle%2001.fbx"),
+    loadFBXFile(loader, "./models/Walking.fbx"),
+    loadFBXFile(loader, "./models/Running%20%281%29.fbx")
   ]);
 
   FBX_ASSETS.models.student = student;
