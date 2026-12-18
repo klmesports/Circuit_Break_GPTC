@@ -961,7 +961,15 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
   const speakerRaw = (chapterObj && chapterObj.speaker) ? chapterObj.speaker.replace(/\s*\(.*\)/, "").trim() : "";
   const target = (chapterObj && chapterObj.target) ? chapterObj.target : null;
 
-  // Match speaker against squadNPCs and cast keys (handles "Haris (K Mon)", "അബിൻ", etc.)
+  // Offset NPC slightly away from beacon center so player can step into the beacon trigger
+  const placeBesideBeacon = (npc, t) => {
+    if (!npc || !npc.root || !t) return;
+    const offsetX = 1.45;
+    const offsetZ = 1.15;
+    npc.root.position.set(t.x + offsetX, t.y, t.z + offsetZ);
+    npc.root.rotation.y = Math.atan2(-offsetX, -offsetZ);
+  };
+
   const matchKey = (candidate) => {
     if (!speakerRaw || !candidate) return false;
     const a = speakerRaw.toLowerCase();
@@ -975,43 +983,61 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     return false;
   };
 
-  // Season 1 shows the full squad at their home spots; Seasons 2-5 only show the active speaker at the beacon target
-  s1Friends.forEach(({ npc, x, y, z }) => {
-    if (!npc || !npc.root) return;
-    if (seasonNum === 1) {
+  if (!window._seasonPlacedNPCs || window._seasonPlacedNPCs.season !== seasonNum) {
+    window._seasonPlacedNPCs = { season: seasonNum, ids: new Set() };
+  }
+  const placed = window._seasonPlacedNPCs.ids;
+
+  if (seasonNum === 1) {
+    s1Friends.forEach(({ npc, x, y, z }) => {
+      if (!npc || !npc.root) return;
       npc.root.visible = true;
       npc.root.position.set(x, y, z);
-      return;
+    });
+    Object.keys(cast).forEach((name) => {
+      if (cast[name] && cast[name].root) cast[name].root.visible = false;
+    });
+    if (rafeekSirNPC && rafeekSirNPC.root) {
+      rafeekSirNPC.root.visible = true;
+      rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
     }
+    return;
+  }
+
+  s1Friends.forEach(({ npc }) => {
+    if (!npc || !npc.root) return;
     const isActive = matchKey(npc.name);
-    npc.root.visible = Boolean(isActive && target);
     if (isActive && target) {
-      npc.root.position.set(target.x, target.y, target.z);
+      npc.root.visible = true;
+      if (!placed.has(npc.name)) {
+        placeBesideBeacon(npc, target);
+        placed.add(npc.name);
+      }
+    } else if (!placed.has(npc.name)) {
+      npc.root.visible = false;
     }
   });
 
   Object.keys(cast).forEach((name) => {
     const npc = cast[name];
     if (!npc || !npc.root) return;
-    if (seasonNum === 1) {
-      npc.root.visible = false;
-      return;
-    }
     const isActive = matchKey(name);
-    npc.root.visible = Boolean(isActive && target);
     if (isActive && target) {
-      npc.root.position.set(target.x, target.y, target.z);
+      npc.root.visible = true;
+      if (!placed.has(name)) {
+        placeBesideBeacon(npc, target);
+        placed.add(name);
+      }
+    } else if (!placed.has(name)) {
+      npc.root.visible = false;
     }
   });
 
-  // Also keep Rafeek Sir synced when he is the active speaker in Seasons 2-5
-  if (rafeekSirNPC && rafeekSirNPC.root) {
-    if (seasonNum === 1) {
-      rafeekSirNPC.root.visible = true;
-      rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
-    } else if (matchKey("Rafeek Sirajudeen") && target) {
-      rafeekSirNPC.root.visible = true;
-      rafeekSirNPC.root.position.set(target.x, target.y, target.z);
+  if (rafeekSirNPC && rafeekSirNPC.root && matchKey("Rafeek Sirajudeen") && target) {
+    rafeekSirNPC.root.visible = true;
+    if (!placed.has("Rafeek Sirajudeen")) {
+      placeBesideBeacon(rafeekSirNPC, target);
+      placed.add("Rafeek Sirajudeen");
     }
   }
 }

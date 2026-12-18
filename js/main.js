@@ -223,6 +223,7 @@ function startMission() {
     d.hinge.rotation.y = startOpen ? d.openAngle : 0;
   });
   facultyNPCs.forEach((f) => { f.speed = f.baseSpeed * (1 + (season - 1) * 0.08); f.distractedTimer = 0; });
+  window._seasonPlacedNPCs = { season: season, ids: new Set() };
   if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, CHAPTERS[0]);
   setChapter(0);
   gameRunning = true;
