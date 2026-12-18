@@ -769,12 +769,15 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, 30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, 25.5, 0.16, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, 25.5, 4.5, 5, false, true, false);
-  // Wide south-facing canteen entrance. The 4.4 m clear opening is centered on
+  // Wide south-facing canteen entrance. The 6.5 m clear opening is centered on
   // the Season 1 approach; jambs and lintel stop at the opening edges so neither
   // their meshes nor their AABB colliders cross the walking lane.
-  createMesh(scene, new THREE.BoxGeometry(2.05, 4.2, 0.5), matWall, 22.275, 2.1, 6, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(2.05, 4.2, 0.5), matWall, 28.725, 2.1, 6, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(4.4, 1.0, 0.5), matWall, 25.5, 3.8, 6, true, true, true);
+  // Keep only narrow front piers; the 6.5 m central aperture has no wall mesh
+  // or AABB collider, giving the player a direct, unobstructed courtyard entry.
+  createMesh(scene, new THREE.BoxGeometry(0.75, 4.2, 0.5), matWall, 21.875, 2.1, 6, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.75, 4.2, 0.5), matWall, 29.125, 2.1, 6, true, true, true);
+  // Overhead lintel only: its bottom is above the player clearance envelope.
+  createMesh(scene, new THREE.BoxGeometry(6.5, 1.0, 0.5), matWall, 25.5, 3.8, 6, true, true, true);
 
   // Complete side-wing walls with retained access openings to the existing lab and service areas.
   [-1,1].forEach(side => {
@@ -817,7 +820,18 @@ function buildCampusWorld(scene) {
   // Rear wall includes a real service window. East boundary reuses the existing
   // side-wing perimeter wall at x=30; no duplicate east wall/collider is created.
   buildWallWithOpenings(scene, 21.5, 29.72, 0.3, ch, 18.5, 0.28, canteenWall,
-    [{ x: 25.55, w: 3.7, h: 1.05, sillH: 1.25 }], true);
+    [
+      // Full-height rear door opening is separated from the service window and
+      // leaves clearance to the west return wall and adjacent window frame.
+      { x: 22.55, w: 1.6, h: 2.65, sillH: 0 },
+      { x: 25.55, w: 3.7, h: 1.05, sillH: 1.25 }
+    ], true);
+  // Working rear access door: leaf pivots from its jamb in its own hinge group;
+  // frame/lintel remain static and the leaf is narrower than the masonry opening.
+  addDoor(scene, {
+    x: 22.55, y: 1.575, z: 18.5, width: 1.36, height: 2.55,
+    label: "Canteen rear entrance", openAngle: -1.28, doorMat: archMat.wood
+  });
   createMesh(scene, new THREE.BoxGeometry(0.28, ch, cd), canteenWall, 21.5, ch / 2 + 0.3, cz, true, true, true);
 
 
