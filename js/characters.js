@@ -888,10 +888,22 @@ function initCharactersAndNPCs(scene) {
   });
 
   if (typeof CAST !== "undefined") {
+    const castSpots = {
+      "Shreyas": { x: -18.5, y: 0, z: 4.5 },
+      "Aliyar": { x: 23.5, y: 0.3, z: 13.5 },
+      "Ajayan": { x: 10.0, y: 0, z: 24.0 },
+      "Haris (K Mon)": { x: 19.4, y: 2.2, z: -17.2 },
+      "Sabu": { x: -15.0, y: 4.4, z: -12.7 },
+      "Keshu": { x: -2.0, y: 0.3, z: -20.5 }
+    };
     CAST.forEach(([name, , color], i) => {
       const profile = NPC_PROFILES[name] || { role: "npcStudent", shirtColor: color || 0x457b9d, pantColor: 0x1a1e24 };
       const npc = createAnatomicalNPC({ profile, label: name, walkPhase: i * 0.9 });
-      npc.root.position.set(-7 + i * 2.8, 0, -3);
+      const spot = castSpots[name] || { x: -7 + i * 2.8, y: 0, z: -3 };
+      npc.root.position.set(spot.x, spot.y, spot.z);
+      npc.homeX = spot.x;
+      npc.homeY = spot.y;
+      npc.homeZ = spot.z;
       npc.root.visible = false;
       scene.add(npc.root);
       animatedHumanNPCs.push(npc);
@@ -936,4 +948,67 @@ function paintCharacter(ch, look) {
   if (ch.belt) ch.belt.visible = !isTeacher;
   if (ch.leftLeg) ch.leftLeg.visible = !isTeacher;
   if (ch.rightLeg) ch.rightLeg.visible = !isTeacher;
+}
+
+function syncSeasonCastPositions(seasonNum, chapterObj = null) {
+  const seasonSpots = {
+    2: {
+      "Shreyas": { x: -18.5, y: 0, z: 4.5 },
+      "Aliyar": { x: 23.5, y: 0.3, z: 13.5 },
+      "Ajayan": { x: 10.0, y: 0, z: 24.0 }
+    },
+    3: {
+      "Aliyar": { x: 23.5, y: 0.3, z: 13.5 },
+      "Ajayan": { x: 10.0, y: 0, z: 24.0 }
+    },
+    4: {
+      "Haris (K Mon)": { x: 19.4, y: 2.2, z: -17.2 }
+    },
+    5: {
+      "Sabu": { x: -15.0, y: 4.4, z: -12.7 },
+      "Keshu": { x: -2.0, y: 0.3, z: -20.5 }
+    }
+  };
+  const s1Friends = [
+    { npc: squadNPCs[0], x: -3.2, y: 0, z: -6.5 },
+    { npc: squadNPCs[1], x: 3.4, y: 0, z: -6.5 },
+    { npc: squadNPCs[2], x: 22.5, y: 0.3, z: 12.5 },
+    { npc: squadNPCs[3], x: -18.5, y: 0, z: 4.5 }
+  ];
+  const speakerRaw = (chapterObj && chapterObj.speaker) ? chapterObj.speaker.replace(/\s*\(.*\)/, "").trim() : "";
+  const activeSpots = seasonSpots[seasonNum] || {};
+
+  s1Friends.forEach(({ npc, x, y, z }) => {
+    if (!npc || !npc.root) return;
+    const isSpeakerInSeason = speakerRaw && npc.name && (speakerRaw.includes(npc.name) || npc.name.includes(speakerRaw));
+    if (seasonNum === 1) {
+      npc.root.visible = true;
+      npc.root.position.set(x, y, z);
+    } else if (isSpeakerInSeason && chapterObj && chapterObj.target) {
+      npc.root.visible = true;
+      npc.root.position.set(chapterObj.target.x, chapterObj.target.y, chapterObj.target.z);
+    } else {
+      npc.root.visible = false;
+    }
+  });
+
+  Object.keys(cast).forEach((name) => {
+    const npc = cast[name];
+    if (!npc || !npc.root) return;
+    const spot = activeSpots[name];
+    if (!spot) {
+      npc.root.visible = false;
+      return;
+    }
+    npc.root.visible = true;
+    npc.root.position.set(spot.x, spot.y, spot.z);
+  });
+
+  if (chapterObj && speakerRaw && chapterObj.target) {
+    const targetNPC = cast[speakerRaw];
+    if (targetNPC && targetNPC.root) {
+      targetNPC.root.visible = true;
+      targetNPC.root.position.set(chapterObj.target.x, chapterObj.target.y, chapterObj.target.z);
+    }
+  }
 }

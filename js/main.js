@@ -172,6 +172,7 @@ function setChapter(idx) {
   if (rainParticles) rainParticles.visible = isRaining;
   if (typeof updateRainVisuals === "function") updateRainVisuals(isRaining, performance.now() * 0.001);
   if (sky) sky.material.uniforms.uRain.value = isRaining ? 1 : 0;
+  if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, ch);
 }
 
 function chooseSeason(n) {
@@ -222,7 +223,7 @@ function startMission() {
     d.hinge.rotation.y = startOpen ? d.openAngle : 0;
   });
   facultyNPCs.forEach((f) => { f.speed = f.baseSpeed * (1 + (season - 1) * 0.08); f.distractedTimer = 0; });
-  CAST.forEach(([name, from]) => { if (cast[name]) cast[name].root.visible = season >= from; });
+  if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, CHAPTERS[0]);
   setChapter(0);
   gameRunning = true;
   updateTouchVisibility();
