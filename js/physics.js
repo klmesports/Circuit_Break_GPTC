@@ -44,8 +44,8 @@ function getFloorHeightAt(x, z, currentY) {
   if ((inMainUpper || inRectBalcony || inRearLanding) && currentY >= 3.75) return 4.4;
 
   // Roof decks on the two side wings. Slight tolerance keeps a landing stable at seams.
-  const inWestRoof = x >= -30.15 && x <= -20.85 && z >= -14.2 && z <= 27.0;
-  const inEastRoof = x >= 20.85 && x <= 30.15 && z >= -14.2 && z <= 27.0;
+  const inWestRoof = x >= -30.35 && x <= -20.75 && z >= -14.3 && z <= 27.1;
+  const inEastRoof = x >= 20.75 && x <= 30.35 && z >= -14.3 && z <= 27.1;
   if ((inWestRoof || inEastRoof) && currentY >= 3.65) return (z > 24.0 ? 4.99 : 4.88);
 
   // Main ground-floor slab and side-wing ground floors.

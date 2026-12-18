@@ -676,6 +676,12 @@ function buildCampusWorld(scene) {
   });
 
   // Main U-Shaped Building
+  // Main U-building end walls (prevents exposed side gaps on ground & 1st floor)
+  createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, -29.0, 2.25, -19.0, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, 29.0, 2.25, -19.0, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, -29.0, 6.35, -19.0, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, 29.0, 6.35, -19.0, true, true, true);
+
   createMesh(scene, new THREE.BoxGeometry(58, 0.3, 10), matFloor, 0, 0.16, -19, false, true, false);
   const northOpeningsGF = [
     { x: -20, w: 2.15, h: 1.35, sillH: 1.75 }, { x: -16, w: 1.45, h: 2.55, sillH: 0 },
@@ -741,6 +747,9 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -20, 4.85, -12.7, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -10, 4.85, -12.7, true, true, true);
 
+  // Rear balcony end gates (closes gaps at x=±29.08)
+  createMesh(scene, new THREE.BoxGeometry(0.24, 0.95, 2.6), balconyRailMat, -29.08, 4.875, -25.1, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.24, 0.95, 2.6), balconyRailMat, 29.08, 4.875, -25.1, true, true, true);
   // Full-width rear first-floor landing, aligned with the rear classroom doors.
   // The slab top is at y=4.40, matching the upper corridor floor exactly.
   createMesh(scene, new THREE.BoxGeometry(58.4, 0.36, 5.2), matFloor, 0, 4.22, -26.65, true, true, true);
@@ -767,7 +776,7 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.45, 4.2, 5.0), matWall, -21.2, 2.1, 21.5, true, true, true);
 
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, 30, 2.2, 5, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, 25.5, 0.16, 5, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(9, 0.3, 25.5), matFloor, 25.5, 0.16, -1.25, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, 25.5, 4.5, 5, false, true, false);
   // Wide south-facing canteen entrance. The 6.5 m clear opening is centered on
   // the Season 1 approach; jambs and lintel stop at the opening edges so neither
@@ -804,49 +813,49 @@ function buildCampusWorld(scene) {
     [-29.7,-21.3].forEach(px=>createMesh(scene,new THREE.BoxGeometry(.18,.92,2.8),matOrange,px,5.43,25.35,true,true,true));
   });
 
-  // Season 1 canteen: open customer frontage, clear mission approach, tiled floor,
-  // service window/counter, compact seating, warm light and a projecting canopy.
+  // Season 1 canteen (cleanly rebuilt): open courtyard front, solid side & rear walls,
+  // zero stray colliders or overlapping slabs on the mission walkway.
   const canteenWall = new THREE.MeshStandardMaterial({ map: TextureCache["wall_cream"], color: 0xffffff, roughness: 0.9 });
   const canteenTrim = new THREE.MeshStandardMaterial({ color: 0xc65b2d, roughness: 0.72 });
   const canteenWood = new THREE.MeshStandardMaterial({ color: 0x80502e, roughness: 0.78 });
   const canteenMetal = new THREE.MeshStandardMaterial({ color: 0x48535a, roughness: 0.55, metalness: 0.35 });
   const canteenTile = new THREE.MeshStandardMaterial({ map: TextureCache["floor_tiles"], color: 0xffffff, roughness: 0.84 });
-  const cx = 25.5, cz = 14.0, cw = 8.0, cd = 9.0, ch = 3.45;
+  const cx = 25.5, cz = 14.0, cd = 10.0, ch = 3.55;
 
-  // Interior floor aligns with the side-wing ground-floor collision plane (y=0.30).
-  // It is visual-only: getFloorHeightAt supplies the continuous walkable floor.
-  createMesh(scene, new THREE.BoxGeometry(8.35, 0.12, 9.25), canteenTile, cx, 0.24, cz, false, true, false);
+  // Single continuous tiled interior floor (aligned to ground-floor plane y=0.30).
+  createMesh(scene, new THREE.BoxGeometry(8.6, 0.12, 12.2), canteenTile, cx, 0.24, 12.2, false, true, false);
 
-  // Rear wall sealed cleanly with service window only (extra rear openings removed).
-  // East boundary reuses the existing side-wing perimeter wall at x=30.
-  buildWallWithOpenings(scene, 21.5, 29.72, 0.3, ch, 18.5, 0.28, canteenWall,
+  // Rear wall (z=18.5): sealed cleanly with a single service window only.
+  buildWallWithOpenings(scene, 21.35, 29.85, 0.3, ch, 18.5, 0.30, canteenWall,
     [
       { x: 25.55, w: 3.7, h: 1.05, sillH: 1.25 }
     ], true);
-  // Front canteen doorway fitted with proper hinge pivot (no vertical stretching).
+
+  // West wall (x=21.5): sealed along the rear portion, with a wide unobstructed
+  // side walkway opening (z=6..11) so the player can enter from the side too.
+  createMesh(scene, new THREE.BoxGeometry(0.30, ch, 7.6), canteenWall, 21.5, ch / 2 + 0.3, 14.8, true, true, true);
+  // Overhead lintel above side entry opening (no collider blocking player).
+  createMesh(scene, new THREE.BoxGeometry(0.30, 0.90, 5.2), canteenWall, 21.5, 3.42, 8.6, false, true, false);
+
+  // Wide front entrance (z=6.0) with a hinged wooden door on the left pier.
   addDoor(scene, {
-    x: 23.2, y: 1.575, z: 6.0, width: 1.4, height: 2.55,
-    label: "Canteen entrance", openAngle: -1.28, doorMat: archMat.wood
+    x: 23.2, y: 1.575, z: 6.0, width: 1.45, height: 2.55,
+    label: "Canteen entrance", openAngle: -1.30, doorMat: archMat.wood
   });
-  // West wall sealed cleanly with no side gaps.
-  createMesh(scene, new THREE.BoxGeometry(0.32, ch, cd + 0.4), canteenWall, 21.5, ch / 2 + 0.3, cz, true, true, true);
 
-
-  // Serving counter is set against the rear service window, leaving the entire
-  // entrance-to-Season-1-beacon lane (x≈23.5, z=6..13.5) unobstructed.
+  // Serving counter tucked against the rear service window.
   createMesh(scene, new THREE.BoxGeometry(5.5, 0.16, 0.72), canteenWood, 25.65, 1.16, 16.75, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(5.5, 0.95, 0.14), canteenTrim, 25.65, 0.62, 16.42, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(3.85, 0.10, 0.12), canteenWood, 25.55, 2.0, 18.28, false, true, false);
 
-  // Front canopy and fascia: both are overhead/decorative and leave the full
-  // entrance aperture free of collision geometry.
-  createMesh(scene, new THREE.BoxGeometry(9.15, 0.20, 1.75), canteenTrim, 25.5, 3.88, 5.45, false, true, false);
-  createMesh(scene, new THREE.BoxGeometry(8.35, 0.58, 0.16), canteenTrim, 25.5, 3.25, 5.70, false, true, false);
-  [-3.65, 3.65].forEach(dx => {
-    createMesh(scene, new THREE.BoxGeometry(0.16, 3.55, 0.16), matPillar, cx + dx, 2.05, 5.75, true, true, true);
+  // Front canopy and fascia (overhead, zero collision).
+  createMesh(scene, new THREE.BoxGeometry(9.2, 0.22, 1.85), canteenTrim, 25.5, 3.92, 5.45, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(8.6, 0.58, 0.18), canteenTrim, 25.5, 3.30, 5.70, false, true, false);
+  [-3.85, 3.85].forEach(dx => {
+    createMesh(scene, new THREE.BoxGeometry(0.20, 3.6, 0.20), matPillar, cx + dx, 2.1, 5.75, true, true, true);
   });
 
-  // Canteen name board faces the courtyard approach.
+  // Canteen signboard facing the courtyard approach.
   const canteenSignCanvas = document.createElement("canvas");
   canteenSignCanvas.width = 512; canteenSignCanvas.height = 128;
   const signCtx = canteenSignCanvas.getContext("2d");
@@ -858,11 +867,11 @@ function buildCampusWorld(scene) {
   canteenSignTexture.encoding = THREE.sRGBEncoding;
   const canteenSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.15),
     new THREE.MeshBasicMaterial({ map: canteenSignTexture, side: THREE.DoubleSide }));
-  canteenSign.position.set(25.5, 3.23, 5.59);
+  canteenSign.position.set(25.5, 3.28, 5.56);
   canteenSign.rotation.y = Math.PI;
   scene.add(canteenSign);
 
-  // Seating is grouped along the east side, away from the entry-to-beacon route.
+  // Seating grouped along the east wall, clear of the entry-to-mission path.
   const addCanteenTable = (x, z) => {
     createMesh(scene, new THREE.BoxGeometry(1.45, 0.12, 0.78), canteenWood, x, 0.88, z, true, true, true);
     [-0.55, 0.55].forEach(dx => [-0.25, 0.25].forEach(dz =>
@@ -875,15 +884,11 @@ function buildCampusWorld(scene) {
   addCanteenTable(27.75, 11.15);
   addCanteenTable(27.75, 14.45);
 
-  // Warm interior lighting and simple ceiling fixtures add a lived-in canteen feel.
   const canteenLight = new THREE.PointLight(0xffd6a0, 1.15, 12, 1.65);
   canteenLight.position.set(25.7, 3.05, 13.4);
   scene.add(canteenLight);
   createMesh(scene, new THREE.BoxGeometry(1.9, 0.07, 0.16),
     new THREE.MeshBasicMaterial({ color: 0xffe7bd }), 25.7, 3.62, 13.4, false, false, false);
-
-  // A small wall menu and condiment shelf sit beside the service window, not in
-  // the player path. These decorative pieces deliberately have no colliders.
   createMesh(scene, new THREE.BoxGeometry(1.05, 0.78, 0.07), canteenWood, 28.55, 2.55, 18.30, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(0.78, 0.08, 0.28), canteenWood, 22.55, 1.55, 17.55, false, true, false);
 
@@ -1038,6 +1043,7 @@ function batchStaticWorldMeshes(scene, dynamicRoots) {
     }
   });
   toRemove.forEach((obj) => {
+    if (!obj.material || Array.isArray(obj.material)) return;
     const key = obj.material.uuid + "_" + (obj.castShadow ? 1 : 0) + "_" + (obj.receiveShadow ? 1 : 0);
     if (buckets.get(key) && buckets.get(key).geos.length >= 2 && obj.parent) {
       obj.parent.remove(obj); obj.geometry.dispose();
