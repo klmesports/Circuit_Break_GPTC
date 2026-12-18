@@ -867,7 +867,7 @@ function initCharactersAndNPCs(scene) {
   const patrolList = [
     { name: "Bini B Tr", x1: -12, z1: -15.2, x2: 12, z2: -15.2, y: 4.4, speed: 2.6, range: 9.5 },
     { name: "Jayan P Vijayam", x1: -16, z1: -3, x2: 16, z2: -3, y: 0, speed: 2.3, range: 8.5 },
-    { name: "Lijo", x1: 23, z1: -8, x2: 23, z2: 10, y: 0, speed: 2.2, range: 8.0 },
+    { name: "Lijo", x1: 25.5, z1: 4.6, x2: 25.5, z2: 15.8, y: 0.3, speed: 2.1, range: 8.0 },
     { name: "Namya", x1: -19, z1: -10, x2: -19, z2: 8, y: 0, speed: 2.1, range: 8.0 },
     { name: "Viswajith S", x1: -10, z1: 16, x2: 14, z2: 16, y: 0, speed: 2.5, range: 9.0 }
   ];

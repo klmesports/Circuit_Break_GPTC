@@ -554,7 +554,8 @@ function animate(now) {
     playerState.vy -= 18.5 * dt; playerState.y += playerState.vy * dt;
     if (playerState.y <= floorY) { playerState.y = floorY; playerState.vy = 0; playerState.isGrounded = true; }
 
-    playerChar.root.position.set(playerState.x, playerState.y, playerState.z);
+    const crouchGroundDrop = (playerState.isGrounded && playerState.isCrouching) ? -0.18 : 0;
+    playerChar.root.position.set(playerState.x, playerState.y + crouchGroundDrop, playerState.z);
     if (inputMag > 0.08) playerState.yaw = Math.atan2(playerState.vx, playerState.vz);
     playerChar.root.rotation.y = playerState.yaw;
 
@@ -564,6 +565,9 @@ function animate(now) {
       else if (playerState.isCrouching) playerChar.setAnimState("crouchWalk");
       else if (speedBoostTimer > 0) playerChar.setAnimState("run");
       else playerChar.setAnimState("walk");
+    }
+    if (playerChar.meshGroup && playerState.isGrounded) {
+      playerChar.meshGroup.position.y = playerState.isCrouching ? -0.22 : 0;
     }
 
     let maxAlert = 0;
