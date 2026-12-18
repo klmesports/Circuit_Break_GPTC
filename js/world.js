@@ -483,7 +483,10 @@ function createElectronicsLab(scene) {
   addArchBox(scene, new THREE.BoxGeometry(8.8, 4.2, 0.25), archMat.wall, -25.6, 2.1, 24.0, true, true);
   addBoxCollider(-25.6, 2.1, 24.0, 8.8, 4.2, 0.25);
 
-  labEntranceDoor = addDoor(scene, { x: -22.2, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
+  // Lab front enclosure wall (z=10.0): single doorway opening at x=-25.5 so entry is only via labEntranceDoor
+  buildWallWithOpenings(scene, -30.0, -21.0, 0.3, 3.9, 10.0, 0.35, archMat.wall,
+    [{ x: -25.5, w: 1.65, h: 2.72, sillH: 0 }], true);
+  labEntranceDoor = addDoor(scene, { x: -25.5, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
 
   // Workbenches with Oscilloscopes
   for (let row = 0; row < 2; row++) {
@@ -509,7 +512,7 @@ function createElectronicsLab(scene) {
     labSet.lights.push(addRoomLight(scene, x, 3.65, 16 + i * 4));
   }
   roomLights.push(labSet);
-  addLightSwitch(scene, -23.25, 1.45, 10.28, labSet, "Electronics Lab light switch");
+  addLightSwitch(scene, -26.55, 1.45, 10.28, labSet, "Electronics Lab light switch");
 }
 
 function createClassroomFurniture(scene, x, z, y = 0, firstFloor = false) {
@@ -839,7 +842,7 @@ function buildCampusWorld(scene) {
 
   // Wide front entrance (z=6.0) with hinged door set to the east jamb so center lane stays open.
   addDoor(scene, {
-    x: 28.1, y: 1.575, z: 6.0, width: 1.35, height: 2.55,
+    x: 25.5, y: 1.575, z: 6.0, width: 1.65, height: 2.55,
     label: "Canteen entrance", openAngle: 1.25, doorMat: archMat.wood
   });
 
@@ -911,6 +914,14 @@ function buildCampusWorld(scene) {
     addBoxCollider(pos[0], 2.1, pos[1], 0.65, 4.2, 0.65);
   });
   scene.add(instPillars);
+
+  // Staircase landing / board door (under upper stair landing)
+  buildWallWithOpenings(scene, 17.35, 21.45, 0.3, 3.85, -14.2, 0.26, archMat.wall,
+    [{ x: 19.4, w: 1.55, h: 2.6, sillH: 0 }], true);
+  addDoor(scene, {
+    x: 19.4, y: 1.58, z: -14.2, width: 1.45, height: 2.55,
+    label: "Stair landing door", openAngle: -1.30, doorMat: archMat.wood
+  });
 
   // Staircase + Landing + Handrails
   const stepCount = 16;
