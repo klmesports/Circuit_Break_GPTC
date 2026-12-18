@@ -215,7 +215,12 @@ function startMission() {
   }
   playerState.x = 0; playerState.y = 0; playerState.z = 14; playerState.vx = 0; playerState.vy = 0; playerState.vz = 0;
   playerState.camYaw = Math.PI; playerState.isCrouching = false; playerState.isGrounded = true;
-  animatedDoors.forEach((d) => { d.open = false; d.target = 0; d.hinge.rotation.y = 0; });
+  animatedDoors.forEach((d) => {
+    const startOpen = d.label === "Canteen entrance";
+    d.open = startOpen;
+    d.target = startOpen ? d.openAngle : 0;
+    d.hinge.rotation.y = startOpen ? d.openAngle : 0;
+  });
   facultyNPCs.forEach((f) => { f.speed = f.baseSpeed * (1 + (season - 1) * 0.08); f.distractedTimer = 0; });
   CAST.forEach(([name, from]) => { if (cast[name]) cast[name].root.visible = season >= from; });
   setChapter(0);
@@ -582,10 +587,21 @@ function animate(now) {
       const tx = f.targetEnd ? f.x2 : f.x1, tz = f.targetEnd ? f.z2 : f.z1;
       const dx = tx - f.root.position.x, dz = tz - f.root.position.z;
       const dist = Math.hypot(dx, dz);
+      const canteenDoorObj = animatedDoors.find((ad) => ad.label === "Canteen entrance");
+      const doorClosed = canteenDoorObj && (!canteenDoorObj.open && Math.abs(canteenDoorObj.hinge.rotation.y) < 0.55);
+      const stepX = dist > 0.001 ? (dx / dist) * f.speed * dt : 0;
+      const stepZ = dist > 0.001 ? (dz / dist) * f.speed * dt : 0;
+      const nextX = f.root.position.x + stepX;
+      const nextZ = f.root.position.z + stepZ;
+      const crossesCanteenDoor = doorClosed &&
+        Math.abs(nextX - 25.5) < 1.15 &&
+        ((f.root.position.z < 6.0 && nextZ >= 5.35) || (f.root.position.z > 6.0 && nextZ <= 6.65));
       if (dist < 0.4) f.targetEnd = !f.targetEnd;
-      else {
-        f.root.position.x += (dx / dist) * f.speed * dt;
-        f.root.position.z += (dz / dist) * f.speed * dt;
+      else if (crossesCanteenDoor) {
+        if (f.setAnimState) f.setAnimState("idle");
+      } else {
+        f.root.position.x = nextX;
+        f.root.position.z = nextZ;
         f.root.rotation.y = Math.atan2(dx, dz);
         if (f.setAnimState) f.setAnimState("walk");
       }

@@ -840,10 +840,17 @@ function buildCampusWorld(scene) {
   // Front wall beneath the canteen signboard with a proper framed doorway opening & hinged door
   buildWallWithOpenings(scene, 21.2, 29.8, 0.3, 3.35, 6.0, 0.36, canteenWall,
     [{ x: 25.5, w: 1.75, h: 2.6, sillH: 0 }], true);
-  addDoor(scene, {
+  const canteenFrontDoor = addDoor(scene, {
     x: 25.5, y: 1.575, z: 6.0, width: 1.62, height: 2.55,
     label: "Canteen entrance", openAngle: 1.25, doorMat: archMat.wood
   });
+  canteenFrontDoor.open = true;
+  canteenFrontDoor.target = canteenFrontDoor.openAngle;
+  canteenFrontDoor.hinge.rotation.y = canteenFrontDoor.openAngle;
+  canteenFrontDoor.collider.minX = canteenFrontDoor.x - canteenFrontDoor.width / 2 - 0.04;
+  canteenFrontDoor.collider.maxX = canteenFrontDoor.x - canteenFrontDoor.width / 2 + 0.08;
+  canteenFrontDoor.collider.minZ = canteenFrontDoor.z - 0.10;
+  canteenFrontDoor.collider.maxZ = canteenFrontDoor.z + 0.10;
 
   // Serving counter tucked against the rear service window.
   createMesh(scene, new THREE.BoxGeometry(5.5, 0.16, 0.72), canteenWood, 25.65, 1.16, 16.75, true, true, true);
@@ -914,11 +921,12 @@ function buildCampusWorld(scene) {
   });
   scene.add(instPillars);
 
-  // Staircase landing / board door (under upper stair landing)
-  buildWallWithOpenings(scene, 17.35, 21.45, 0.3, 3.85, -14.2, 0.26, archMat.wall,
-    [{ x: 19.4, w: 1.55, h: 2.6, sillH: 0 }], true);
+  // Staircase landing / board wall: enclose unwalkable side portions, keep only walkable under-stair opening open
+  createMesh(scene, new THREE.BoxGeometry(0.95, 3.85, 0.32), archMat.wall, 17.82, 2.22, -14.2, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(0.95, 3.85, 0.32), archMat.wall, 20.98, 2.22, -14.2, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(2.35, 1.05, 0.32), archMat.wall, 19.4, 3.62, -14.2, true, true, true);
   addDoor(scene, {
-    x: 19.4, y: 1.58, z: -14.2, width: 1.45, height: 2.55,
+    x: 19.4, y: 1.58, z: -14.2, width: 1.55, height: 2.55,
     label: "Stair landing door", openAngle: -1.30, doorMat: archMat.wood
   });
 
