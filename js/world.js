@@ -483,7 +483,7 @@ function createElectronicsLab(scene) {
   addArchBox(scene, new THREE.BoxGeometry(8.8, 4.2, 0.25), archMat.wall, -25.6, 2.1, 24.0, true, true);
   addBoxCollider(-25.6, 2.1, 24.0, 8.8, 4.2, 0.25);
 
-  labEntranceDoor = addDoor(scene, { x: -25.5, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
+  labEntranceDoor = addDoor(scene, { x: -23.6, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
 
   // Workbenches with Oscilloscopes
   for (let row = 0; row < 2; row++) {
@@ -509,7 +509,7 @@ function createElectronicsLab(scene) {
     labSet.lights.push(addRoomLight(scene, x, 3.65, 16 + i * 4));
   }
   roomLights.push(labSet);
-  addLightSwitch(scene, -26.55, 1.45, 10.28, labSet, "Electronics Lab light switch");
+  addLightSwitch(scene, -24.65, 1.45, 10.28, labSet, "Electronics Lab light switch");
 }
 
 function createClassroomFurniture(scene, x, z, y = 0, firstFloor = false) {
@@ -817,22 +817,19 @@ function buildCampusWorld(scene) {
   // It is visual-only: getFloorHeightAt supplies the continuous walkable floor.
   createMesh(scene, new THREE.BoxGeometry(8.35, 0.12, 9.25), canteenTile, cx, 0.24, cz, false, true, false);
 
-  // Rear wall includes a real service window. East boundary reuses the existing
-  // side-wing perimeter wall at x=30; no duplicate east wall/collider is created.
+  // Rear wall sealed cleanly with service window only (extra rear openings removed).
+  // East boundary reuses the existing side-wing perimeter wall at x=30.
   buildWallWithOpenings(scene, 21.5, 29.72, 0.3, ch, 18.5, 0.28, canteenWall,
     [
-      // Full-height rear door opening is separated from the service window and
-      // leaves clearance to the west return wall and adjacent window frame.
-      { x: 22.55, w: 1.6, h: 2.65, sillH: 0 },
       { x: 25.55, w: 3.7, h: 1.05, sillH: 1.25 }
     ], true);
-  // Working rear access door: leaf pivots from its jamb in its own hinge group;
-  // frame/lintel remain static and the leaf is narrower than the masonry opening.
+  // Front canteen doorway fitted with proper hinge pivot (no vertical stretching).
   addDoor(scene, {
-    x: 22.55, y: 1.575, z: 18.5, width: 1.36, height: 2.55,
-    label: "Canteen rear entrance", openAngle: -1.28, doorMat: archMat.wood
+    x: 23.2, y: 1.575, z: 6.0, width: 1.4, height: 2.55,
+    label: "Canteen entrance", openAngle: -1.28, doorMat: archMat.wood
   });
-  createMesh(scene, new THREE.BoxGeometry(0.28, ch, cd), canteenWall, 21.5, ch / 2 + 0.3, cz, true, true, true);
+  // West wall sealed cleanly with no side gaps.
+  createMesh(scene, new THREE.BoxGeometry(0.32, ch, cd + 0.4), canteenWall, 21.5, ch / 2 + 0.3, cz, true, true, true);
 
 
   // Serving counter is set against the rear service window, leaving the entire
