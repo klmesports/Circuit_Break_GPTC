@@ -186,37 +186,11 @@ function chooseSeason(n) {
   });
 }
 
-function chooseCharacter(name) {
-  heroName = name;
-  Object.keys(LOOKS).forEach((k) => {
-    const target = k === "default" ? playerChar : (squadNPCs.find((s) => s.name === k) || cast[k]);
-    paintCharacter(target, LOOKS[k]);
-  });
-  if (name !== "default") {
-    const picked = squadNPCs.find((s) => s.name === name) || cast[name];
-    paintCharacter(playerChar, LOOKS[name]);
-    paintCharacter(picked, LOOKS.default);
-  }
-  $("lobby-chars").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.n === name));
-}
 
 function openLobby() {
   $("preloader-screen").classList.add("hidden");
   if (!evaluateAuthLock()) return;
   $("lobby-player-name").textContent = getDisplayName();
-  const charBox = $("lobby-chars");
-  if (charBox.children.length === 0) {
-    Object.keys(LOOKS).forEach((name) => {
-      const b = document.createElement("button");
-      b.dataset.n = name;
-      b.textContent = name === "default" ? getDisplayName() : name;
-      b.onclick = () => chooseCharacter(name);
-      charBox.appendChild(b);
-    });
-  }
-  loadTimes();
-  chooseSeason(Math.min(5, times.length + 1));
-  chooseCharacter(heroName);
   applyMood();
   inLobby = true;
   $("lobby-screen").classList.remove("hidden");
