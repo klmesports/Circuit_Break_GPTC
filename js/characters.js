@@ -951,64 +951,67 @@ function paintCharacter(ch, look) {
 }
 
 function syncSeasonCastPositions(seasonNum, chapterObj = null) {
-  const seasonSpots = {
-    2: {
-      "Shreyas": { x: -18.5, y: 0, z: 4.5 },
-      "Aliyar": { x: 23.5, y: 0.3, z: 13.5 },
-      "Ajayan": { x: 10.0, y: 0, z: 24.0 }
-    },
-    3: {
-      "Aliyar": { x: 23.5, y: 0.3, z: 13.5 },
-      "Ajayan": { x: 10.0, y: 0, z: 24.0 }
-    },
-    4: {
-      "Haris (K Mon)": { x: 19.4, y: 2.2, z: -17.2 }
-    },
-    5: {
-      "Sabu": { x: -15.0, y: 4.4, z: -12.7 },
-      "Keshu": { x: -2.0, y: 0.3, z: -20.5 }
-    }
-  };
   const s1Friends = [
     { npc: squadNPCs[0], x: -3.2, y: 0, z: -6.5 },
     { npc: squadNPCs[1], x: 3.4, y: 0, z: -6.5 },
     { npc: squadNPCs[2], x: 22.5, y: 0.3, z: 12.5 },
     { npc: squadNPCs[3], x: -18.5, y: 0, z: 4.5 }
   ];
-  const speakerRaw = (chapterObj && chapterObj.speaker) ? chapterObj.speaker.replace(/\s*\(.*\)/, "").trim() : "";
-  const activeSpots = seasonSpots[seasonNum] || {};
 
+  const speakerRaw = (chapterObj && chapterObj.speaker) ? chapterObj.speaker.replace(/\s*\(.*\)/, "").trim() : "";
+  const target = (chapterObj && chapterObj.target) ? chapterObj.target : null;
+
+  // Match speaker against squadNPCs and cast keys (handles "Haris (K Mon)", "അബിൻ", etc.)
+  const matchKey = (candidate) => {
+    if (!speakerRaw || !candidate) return false;
+    const a = speakerRaw.toLowerCase();
+    const b = candidate.toLowerCase();
+    if (a === b || a.includes(b) || b.includes(a)) return true;
+    if ((a.includes("k mon") || a.includes("കെ മോൻ")) && b.includes("haris")) return true;
+    if (a.includes("അബിൻ") && b.includes("abin")) return true;
+    if (a.includes("ബിബിൻ") && b.includes("bibin")) return true;
+    if (a.includes("ഇസ്ഹാക്ക്") && b.includes("ishaque")) return true;
+    if (a.includes("അക്ഷയ്") && b.includes("akshay")) return true;
+    return false;
+  };
+
+  // Season 1 shows the full squad at their home spots; Seasons 2-5 only show the active speaker at the beacon target
   s1Friends.forEach(({ npc, x, y, z }) => {
     if (!npc || !npc.root) return;
-    const isSpeakerInSeason = speakerRaw && npc.name && (speakerRaw.includes(npc.name) || npc.name.includes(speakerRaw));
     if (seasonNum === 1) {
       npc.root.visible = true;
       npc.root.position.set(x, y, z);
-    } else if (isSpeakerInSeason && chapterObj && chapterObj.target) {
-      npc.root.visible = true;
-      npc.root.position.set(chapterObj.target.x, chapterObj.target.y, chapterObj.target.z);
-    } else {
-      npc.root.visible = false;
+      return;
+    }
+    const isActive = matchKey(npc.name);
+    npc.root.visible = Boolean(isActive && target);
+    if (isActive && target) {
+      npc.root.position.set(target.x, target.y, target.z);
     }
   });
 
   Object.keys(cast).forEach((name) => {
     const npc = cast[name];
     if (!npc || !npc.root) return;
-    const spot = activeSpots[name];
-    if (!spot) {
+    if (seasonNum === 1) {
       npc.root.visible = false;
       return;
     }
-    npc.root.visible = true;
-    npc.root.position.set(spot.x, spot.y, spot.z);
+    const isActive = matchKey(name);
+    npc.root.visible = Boolean(isActive && target);
+    if (isActive && target) {
+      npc.root.position.set(target.x, target.y, target.z);
+    }
   });
 
-  if (chapterObj && speakerRaw && chapterObj.target) {
-    const targetNPC = cast[speakerRaw];
-    if (targetNPC && targetNPC.root) {
-      targetNPC.root.visible = true;
-      targetNPC.root.position.set(chapterObj.target.x, chapterObj.target.y, chapterObj.target.z);
+  // Also keep Rafeek Sir synced when he is the active speaker in Seasons 2-5
+  if (rafeekSirNPC && rafeekSirNPC.root) {
+    if (seasonNum === 1) {
+      rafeekSirNPC.root.visible = true;
+      rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
+    } else if (matchKey("Rafeek Sirajudeen") && target) {
+      rafeekSirNPC.root.visible = true;
+      rafeekSirNPC.root.position.set(target.x, target.y, target.z);
     }
   }
 }
