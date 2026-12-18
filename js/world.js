@@ -786,13 +786,10 @@ function buildCampusWorld(scene) {
   // Keep only narrow front piers; the 6.5 m central aperture has no wall mesh
   // or AABB collider, giving the player a direct, unobstructed courtyard entry.
 
-  // Complete side-wing walls with retained access openings to the existing lab and service areas.
+  // Complete side-wing walls with both side openings sealed cleanly.
   [-1,1].forEach(side => {
-    const wx=side*21.0, doorZ=side<0?10.0:14.0;
-    const a=doorZ-1.0+14.0, b=24.0-doorZ-1.0;
-    createMesh(scene,new THREE.BoxGeometry(.38,4.1,a),matWall,wx,2.35,(-14.0+doorZ-1.0)/2,true,true,true);
-    createMesh(scene,new THREE.BoxGeometry(.38,4.1,b),matWall,wx,2.35,(doorZ+1.0+24.0)/2,true,true,true);
-    createMesh(scene,new THREE.BoxGeometry(.38,1.35,2.0),matWall,wx,3.725,doorZ,true,true,true);
+    const wx=side*21.0;
+    createMesh(scene,new THREE.BoxGeometry(.38,4.1,38.0),matWall,wx,2.35,5.0,true,true,true);
     // Rear return leaves a centered access opening onto the new balcony.
     createMesh(scene,new THREE.BoxGeometry(3.55,4.1,.38),matWall,side*23.725,2.35,24.0,true,true,true);
     createMesh(scene,new THREE.BoxGeometry(3.55,4.1,.38),matWall,side*27.275,2.35,24.0,true,true,true);
@@ -840,9 +837,11 @@ function buildCampusWorld(scene) {
   // Overhead lintel above side entry opening (no collider blocking player).
   createMesh(scene, new THREE.BoxGeometry(0.30, 0.90, 5.2), canteenWall, 21.5, 3.42, 8.6, false, true, false);
 
-  // Wide front entrance (z=6.0) with hinged door set to the east jamb so center lane stays open.
+  // Front wall beneath the canteen signboard with a proper framed doorway opening & hinged door
+  buildWallWithOpenings(scene, 21.2, 29.8, 0.3, 3.35, 6.0, 0.36, canteenWall,
+    [{ x: 25.5, w: 1.75, h: 2.6, sillH: 0 }], true);
   addDoor(scene, {
-    x: 25.5, y: 1.575, z: 6.0, width: 1.65, height: 2.55,
+    x: 25.5, y: 1.575, z: 6.0, width: 1.62, height: 2.55,
     label: "Canteen entrance", openAngle: 1.25, doorMat: archMat.wood
   });
 
