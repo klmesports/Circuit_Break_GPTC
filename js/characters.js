@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - FBX 3D Characters, NPCs & Animation Mixer
- * KLM Esports | Version 2.3.3 (mixamorig2 -> mixamorig Fix + MatrixWorld + Root Motion Strip)
+ * KLM Esports | Version 2.3.4 (T-Pose Fix + Bone Prefix Sync + Safe CrossFade)
  */
 
 let playerChar = null;
@@ -19,46 +19,53 @@ const FBX_ASSETS = {
 
 const allMixers = [];
 
-function createNameSprite(text, bgColor = "rgba(23,18,12,0.9)", textColor = "#ffd27a") {
-  const c = document.createElement("canvas");
-  c.width = 320;
-  c.height = 64;
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = bgColor;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(10, 10, 300, 44, 10);
-  else ctx.rect(10, 10, 300, 44);
-  ctx.fill();
-  ctx.strokeStyle = textColor;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = textColor;
-  ctx.font = "bold 20px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(text, 160, 40);
-  const tex = new THREE.CanvasTexture(c);
-  tex.encoding = THREE.sRGBEncoding;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sprite.scale.set(2.4, 0.46, 1);
-  sprite.position.y = 2.38;
-  return sprite;
+function stripBonePrefix(name) {
+  return name.replace(/^.*mixamorig\d*[:_]/i, "").replace(/^.*[:|]/, "");
 }
 
-function normalizeMixamoClip(clip) {
+function normalizeMixamoClip(clip, targetBoneNames = null) {
   if (!clip || !Array.isArray(clip.tracks)) return clip;
+
+  const targetMap = new Map();
+  if (targetBoneNames) {
+    targetBoneNames.forEach((fullName) => {
+      const bare = stripBonePrefix(fullName);
+      if (!targetMap.has(bare)) targetMap.set(bare, fullName);
+    });
+  }
+
   const tracks = clip.tracks
     .filter((tr) => !/\.position$/i.test(tr.name))
     .map((tr) => {
       const fixed = tr.clone();
-      fixed.name = fixed.name.replace(/mixamorig\d+:/g, "mixamorig:");
+      const dotIdx = fixed.name.indexOf(".");
+      const bonePart = dotIdx >= 0 ? fixed.name.slice(0, dotIdx) : fixed.name;
+      const propPart = dotIdx >= 0 ? fixed.name.slice(dotIdx) : "";
+      const bare = stripBonePrefix(bonePart);
+
+      if (targetMap.has(bare)) {
+        fixed.name = targetMap.get(bare) + propPart;
+      } else {
+        fixed.name = bonePart.replace(/mixamorig\d*:/gi, "mixamorig:") + propPart;
+      }
       return fixed;
     });
+
   return tracks.length > 0 ? new THREE.AnimationClip(clip.name, clip.duration, tracks) : clip;
+}
+
+function collectBoneNames(obj) {
+  const names = [];
+  if (!obj) return names;
+  obj.traverse((d) => {
+    if (d.isBone && d.name) names.push(d.name);
+  });
+  return names;
 }
 
 function loadFBXFile(loader, url) {
   return new Promise((resolve) => {
-    const bustUrl = url + (url.includes("?") ? "&" : "?") + "v=233";
+    const bustUrl = url + (url.includes("?") ? "&" : "?") + "v=234";
     loader.load(
       bustUrl,
       (obj) => {
@@ -69,7 +76,8 @@ function loadFBXFile(loader, url) {
             ch.frustumCulled = false;
           }
         });
-        console.log("[FBX OK]", url, "meshes:", meshCount, "anims:", (obj.animations || []).length);
+        const animCount = (obj.animations || []).length;
+        console.log("[FBX OK]", url, "meshes:", meshCount, "anims:", animCount);
         resolve(obj);
       },
       undefined,
@@ -123,7 +131,7 @@ function createFallbackMesh(shirtColor = 0xe0a030) {
 async function preloadFBXAssets() {
   if (FBX_ASSETS.loaded) return FBX_ASSETS;
   if (typeof THREE.FBXLoader === "undefined") {
-    console.error("[FBX] THREE.FBXLoader missing! Check index.html script URL.");
+    console.error("[FBX] THREE.FBXLoader missing!");
     return FBX_ASSETS;
   }
   const loader = new THREE.FBXLoader();
@@ -140,9 +148,18 @@ async function preloadFBXAssets() {
   FBX_ASSETS.models.sir = sir || student;
   FBX_ASSETS.models.madam = madam || student;
 
-  if (idle && idle.animations && idle.animations[0]) FBX_ASSETS.anims.idle = normalizeMixamoClip(idle.animations[0]);
-  if (walk && walk.animations && walk.animations[0]) FBX_ASSETS.anims.walk = normalizeMixamoClip(walk.animations[0]);
-  if (run && run.animations && run.animations[0]) FBX_ASSETS.anims.run = normalizeMixamoClip(run.animations[0]);
+  const studentBones = collectBoneNames(student);
+  const pickClip = (obj) => (obj && obj.animations && obj.animations[0]) ? normalizeMixamoClip(obj.animations[0], studentBones) : null;
+
+  FBX_ASSETS.anims.idle = pickClip(idle) || (student && student.animations && student.animations[0] ? normalizeMixamoClip(student.animations[0], studentBones) : null);
+  FBX_ASSETS.anims.walk = pickClip(walk) || FBX_ASSETS.anims.idle;
+  FBX_ASSETS.anims.run = pickClip(run) || FBX_ASSETS.anims.walk;
+
+  console.log("[ANIM]", {
+    idle: Boolean(FBX_ASSETS.anims.idle),
+    walk: Boolean(FBX_ASSETS.anims.walk),
+    run: Boolean(FBX_ASSETS.anims.run)
+  });
 
   FBX_ASSETS.loaded = true;
   return FBX_ASSETS;
@@ -201,16 +218,21 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
 
       mixer = new THREE.AnimationMixer(meshGroup);
       ["idle", "walk", "run"].forEach((k) => {
-        if (FBX_ASSETS.anims[k]) {
-          const act = mixer.clipAction(FBX_ASSETS.anims[k]);
+        const clip = FBX_ASSETS.anims[k];
+        if (clip) {
+          const act = mixer.clipAction(clip);
           act.enabled = true;
           act.paused = false;
+          act.setLoop(THREE.LoopRepeat, Infinity);
           act.setEffectiveTimeScale(1);
-          act.setEffectiveWeight(k === "idle" ? 1 : 0);
-          act.play();
           actions[k] = act;
         }
       });
+      if (actions.idle) {
+        actions.idle.reset().setEffectiveWeight(1).play();
+      } else if (actions.walk) {
+        actions.walk.reset().setEffectiveWeight(1).play();
+      }
       allMixers.push(mixer);
     }
   }
@@ -219,11 +241,6 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
     meshGroup = createFallbackMesh(shirtColor || (isFaculty ? 0x8b2635 : 0xe0a030));
     root.add(meshGroup);
   }
-
-  const tagSprite = label
-    ? createNameSprite(label, isFaculty ? "rgba(120,24,24,0.92)" : "rgba(23,18,12,0.9)", isFaculty ? "#ffffff" : "#ffd27a")
-    : null;
-  if (tagSprite) root.add(tagSprite);
 
   scene.add(root);
 
@@ -235,14 +252,20 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
     actions,
     activeState: "idle",
     setAnimState(state) {
-      if (this.activeState === state || !this.actions[state]) return;
-      const nextAct = this.actions[state];
+      const nextAct = this.actions[state] || this.actions.idle;
+      if (!nextAct) return;
+      if (this.activeState === state && nextAct.isRunning()) return;
       const prevAct = this.actions[this.activeState];
-      if (prevAct) prevAct.crossFadeTo(nextAct, 0.2, false);
       nextAct.enabled = true;
       nextAct.paused = false;
       nextAct.setEffectiveTimeScale(1);
-      nextAct.setEffectiveWeight(1).play();
+      if (prevAct && prevAct !== nextAct) {
+        prevAct.enabled = true;
+        nextAct.reset().setEffectiveWeight(1).play();
+        prevAct.crossFadeTo(nextAct, 0.18, false);
+      } else {
+        nextAct.reset().setEffectiveWeight(1).play();
+      }
       this.activeState = state;
     },
     upperBody: { position: { y: 0.9 }, rotation: { x: 0 } },
@@ -251,7 +274,6 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
     rightArm: dummyJoint,
     leftLeg: dummyJoint,
     rightLeg: dummyJoint,
-    tagSprite,
     isFaculty
   };
 }
@@ -325,7 +347,7 @@ function initCharactersAndNPCs(scene) {
 }
 
 function paintCharacter(ch, look) {
-  if (!ch || !look || !ch.meshGroup) return;
+  if (!ch || !look || !ch.root) return;
   const bScale = look.buildScale || 1.0;
   const hScale = look.heightScale || 1.0;
   ch.root.scale.set(bScale, hScale, bScale);
