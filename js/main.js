@@ -223,7 +223,7 @@ function startMission() {
     d.hinge.rotation.y = startOpen ? d.openAngle : 0;
   });
   facultyNPCs.forEach((f) => { f.speed = f.baseSpeed * (1 + (season - 1) * 0.08); f.distractedTimer = 0; });
-  window._seasonPlacedNPCs = { season: season, ids: new Set() };
+  window._seasonChapterTrail = { season: season, entries: new Map() };
   if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, CHAPTERS[0]);
   setChapter(0);
   gameRunning = true;
@@ -492,6 +492,7 @@ function animate(now) {
   }
 
   ceilingFans.forEach((f) => f.rotation.y += 6.5 * dt);
+  if (typeof updateSeasonNPCWalkers === "function") updateSeasonNPCWalkers(dt);
   if (typeof updateCharacterMixers === "function") updateCharacterMixers(dt);
 
   for (let i = 0; i < animatedDoors.length; i++) {

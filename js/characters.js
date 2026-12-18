@@ -961,13 +961,17 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
   const speakerRaw = (chapterObj && chapterObj.speaker) ? chapterObj.speaker.replace(/\s*\(.*\)/, "").trim() : "";
   const target = (chapterObj && chapterObj.target) ? chapterObj.target : null;
 
-  // Offset NPC slightly away from beacon center so player can step into the beacon trigger
-  const placeBesideBeacon = (npc, t) => {
-    if (!npc || !npc.root || !t) return;
-    const offsetX = 1.45;
-    const offsetZ = 1.15;
-    npc.root.position.set(t.x + offsetX, t.y, t.z + offsetZ);
-    npc.root.rotation.y = Math.atan2(-offsetX, -offsetZ);
+  const computeBeaconSpot = (t, slotIndex = 0) => {
+    const angle = (slotIndex * 1.1) + 0.65;
+    const dist = 1.65;
+    const offsetX = Math.cos(angle) * dist;
+    const offsetZ = Math.sin(angle) * dist;
+    return {
+      x: t.x + offsetX,
+      y: t.y,
+      z: t.z + offsetZ,
+      rotY: Math.atan2(-offsetX, -offsetZ)
+    };
   };
 
   const matchKey = (candidate) => {
@@ -983,12 +987,14 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     return false;
   };
 
-  if (!window._seasonPlacedNPCs || window._seasonPlacedNPCs.season !== seasonNum) {
-    window._seasonPlacedNPCs = { season: seasonNum, ids: new Set() };
+  if (!window._seasonChapterTrail || window._seasonChapterTrail.season !== seasonNum) {
+    window._seasonChapterTrail = { season: seasonNum, entries: new Map(), walkers: [] };
   }
-  const placed = window._seasonPlacedNPCs.ids;
+  const trail = window._seasonChapterTrail.entries;
+  const walkers = window._seasonChapterTrail.walkers;
 
   if (seasonNum === 1) {
+    walkers.length = 0;
     s1Friends.forEach(({ npc, x, y, z }) => {
       if (!npc || !npc.root) return;
       npc.root.visible = true;
@@ -1004,40 +1010,128 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     return;
   }
 
+  const moveOrSpawnNPC = (key, npc, t, slotIndex) => {
+    if (!npc || !npc.root || !t) return;
+    const spot = computeBeaconSpot(t, slotIndex);
+    const playerPos = (typeof playerState !== "undefined") ? playerState : null;
+    const curPos = npc.root.position;
+    const wasVisible = npc.root.visible;
+
+    const distToPlayer = playerPos
+      ? Math.hypot(curPos.x - playerPos.x, curPos.z - playerPos.z)
+      : Infinity;
+
+    // Remove any existing walk task for this NPC so there are never duplicate positions/tasks
+    for (let i = walkers.length - 1; i >= 0; i--) {
+      if (walkers[i].key === key) walkers.splice(i, 1);
+    }
+
+    npc.root.visible = true;
+
+    if (!wasVisible || distToPlayer > 20.0) {
+      // Spawn directly at the new spot if outside 20m or not yet visible
+      npc.root.position.set(spot.x, spot.y, spot.z);
+      npc.root.rotation.y = spot.rotY;
+      if (npc.setAnimState) npc.setAnimState("idle");
+    } else {
+      // Walk smoothly to the new beacon spot when within 20m of the player
+      walkers.push({
+        key,
+        npc,
+        tx: spot.x,
+        ty: spot.y,
+        tz: spot.z,
+        rotY: spot.rotY,
+        speed: 3.4
+      });
+    }
+    trail.set(key, spot);
+  };
+
+  // Determine the single active speaker match so duplicate NPCs never appear
+  let activeSquadName = null;
+  let activeCastName = null;
+  let activeSir = false;
+
   s1Friends.forEach(({ npc }) => {
+    if (npc && npc.name && matchKey(npc.name)) activeSquadName = npc.name;
+  });
+  Object.keys(cast).forEach((name) => {
+    if (matchKey(name)) activeCastName = name;
+  });
+  if (matchKey("Rafeek Sirajudeen")) activeSir = true;
+
+  s1Friends.forEach(({ npc }, idx) => {
     if (!npc || !npc.root) return;
-    const isActive = matchKey(npc.name);
-    if (isActive && target) {
+    const key = "squad:" + npc.name;
+    if (activeSquadName === npc.name && target) {
+      moveOrSpawnNPC(key, npc, target, idx);
+    } else if (trail.has(key)) {
+      const saved = trail.get(key);
       npc.root.visible = true;
-      if (!placed.has(npc.name)) {
-        placeBesideBeacon(npc, target);
-        placed.add(npc.name);
-      }
-    } else if (!placed.has(npc.name)) {
+      npc.root.position.set(saved.x, saved.y, saved.z);
+      npc.root.rotation.y = saved.rotY;
+    } else {
       npc.root.visible = false;
     }
   });
 
-  Object.keys(cast).forEach((name) => {
+  Object.keys(cast).forEach((name, idx) => {
     const npc = cast[name];
     if (!npc || !npc.root) return;
-    const isActive = matchKey(name);
-    if (isActive && target) {
+    const key = "cast:" + name;
+    if (activeCastName === name && target) {
+      moveOrSpawnNPC(key, npc, target, idx + 1);
+    } else if (trail.has(key)) {
+      const saved = trail.get(key);
       npc.root.visible = true;
-      if (!placed.has(name)) {
-        placeBesideBeacon(npc, target);
-        placed.add(name);
-      }
-    } else if (!placed.has(name)) {
+      npc.root.position.set(saved.x, saved.y, saved.z);
+      npc.root.rotation.y = saved.rotY;
+    } else {
       npc.root.visible = false;
     }
   });
 
-  if (rafeekSirNPC && rafeekSirNPC.root && matchKey("Rafeek Sirajudeen") && target) {
-    rafeekSirNPC.root.visible = true;
-    if (!placed.has("Rafeek Sirajudeen")) {
-      placeBesideBeacon(rafeekSirNPC, target);
-      placed.add("Rafeek Sirajudeen");
+  if (rafeekSirNPC && rafeekSirNPC.root) {
+    const key = "sir:rafeek";
+    if (activeSir && target) {
+      moveOrSpawnNPC(key, rafeekSirNPC, target, 2);
+    } else if (trail.has(key)) {
+      const saved = trail.get(key);
+      rafeekSirNPC.root.visible = true;
+      rafeekSirNPC.root.position.set(saved.x, saved.y, saved.z);
+      rafeekSirNPC.root.rotation.y = saved.rotY;
+    } else {
+      rafeekSirNPC.root.visible = false;
+    }
+  }
+}
+
+function updateSeasonNPCWalkers(dt) {
+  const trailState = window._seasonChapterTrail;
+  if (!trailState || !Array.isArray(trailState.walkers) || trailState.walkers.length === 0) return;
+  const walkers = trailState.walkers;
+  for (let i = walkers.length - 1; i >= 0; i--) {
+    const w = walkers[i];
+    const npc = w.npc;
+    if (!npc || !npc.root) { walkers.splice(i, 1); continue; }
+    const pos = npc.root.position;
+    const dx = w.tx - pos.x;
+    const dz = w.tz - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist <= 0.18) {
+      pos.set(w.tx, w.ty, w.tz);
+      npc.root.rotation.y = w.rotY;
+      if (npc.setAnimState) npc.setAnimState("idle");
+      trailState.entries.set(w.key, { x: w.tx, y: w.ty, z: w.tz, rotY: w.rotY });
+      walkers.splice(i, 1);
+    } else {
+      const step = Math.min(dist, w.speed * dt);
+      pos.x += (dx / dist) * step;
+      pos.z += (dz / dist) * step;
+      pos.y += (w.ty - pos.y) * Math.min(1, dt * 8);
+      npc.root.rotation.y = Math.atan2(dx, dz);
+      if (npc.setAnimState) npc.setAnimState("walk");
     }
   }
 }
