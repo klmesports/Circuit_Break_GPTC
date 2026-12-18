@@ -921,8 +921,7 @@ function buildCampusWorld(scene) {
   });
   scene.add(instPillars);
 
-  // Under-stair visual barrier wall: marks the low/blocked under-stair zone while leaving the far end open
-  createMesh(scene, new THREE.BoxGeometry(3.4, 2.25, 5.2), archMat.wall, 19.4, 1.125, -16.8, true, true, true);
+  // Staircase landing door & side piers (climbable staircase stays completely unobstructed)
   createMesh(scene, new THREE.BoxGeometry(0.42, 4.15, 0.42), archMat.wall, 17.55, 2.35, -14.2, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.42, 4.15, 0.42), archMat.wall, 21.25, 2.35, -14.2, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(2.35, 1.25, 0.42), archMat.wall, 19.4, 3.55, -14.2, true, true, true);
