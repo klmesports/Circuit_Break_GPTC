@@ -426,3 +426,8 @@ body.launched #portrait-warning {
 .stat-box { background: #0c0906; border: 1px solid var(--border-gold); padding: 10px; border-radius: 6px; }
 .stat-label { font-size: 12px; color: var(--text-muted); }
 .stat-val { font-size: 21px; font-weight: 800; color: var(--gold-bright); }
+
+#touch-controls:not(.hidden) {
+  display: block !important;
+  z-index: 999 !important;
+}
