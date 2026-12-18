@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Anatomical NPCs & FBX/Human Player Controller
- * KLM Esports | Version 2.3.9 (game_2.html Anatomical Design + Jump/Crouch + Low Lag)
+ * KLM Esports | Version 2.3.11 (game_2.html Anatomical Design + Jump/Crouch + Low Lag)
  */
 
 let playerChar = null;
@@ -29,16 +29,16 @@ const fallbackTargets = [];
 const animatedHumanNPCs = [];
 
 const NPC_LOOKS = {
-  "Abin": { shirt: 0x8e3b46, pant: 0x2f4a6d, skin: 0xc68a62, hairScale: 1.03, hasBackpack: true },
-  "Bibin Raj": { shirt: 0x5d7290, pant: 0x25364f, skin: 0xa96f4b, hairScale: 0.98, hasBackpack: true },
-  "Muhammed Ishaque": { shirt: 0x2f6b5a, pant: 0x23262b, skin: 0xc99470, hairScale: 1.06, hasBackpack: true },
-  "Akshay": { shirt: 0xc9a24a, pant: 0x31343c, skin: 0xb07650, hairScale: 1.0, hasBackpack: true },
-  "Rafeek Sirajudeen": { shirt: 0x2b4c7e, pant: 0x14171c, skin: 0xc88e66, hairScale: 1.0, isFaculty: true },
-  "Bini B Tr": { shirt: 0x6a1b9a, pant: 0x1d1f24, skin: 0xc9926b, hairScale: 1.0, isFaculty: true },
-  "Jayan P Vijayam": { shirt: 0x5c2a2a, pant: 0x1c1c1c, skin: 0xb97e58, hairScale: 0.96, isFaculty: true },
-  "Lijo": { shirt: 0x1d3557, pant: 0x181a1f, skin: 0xc48b63, hairScale: 1.0, isFaculty: true },
-  "Namya": { shirt: 0x7a2841, pant: 0x1e2026, skin: 0xc8916a, hairScale: 1.02, isFaculty: true },
-  "Viswajith S": { shirt: 0x3d405b, pant: 0x1a1c22, skin: 0xbe845d, hairScale: 0.98, isFaculty: true }
+  "Abin": { shirt: 0x9e3b47, pant: 0x243b55, skin: 0xc88d64, hairScale: 1.04, hairColor: 0x14110f, hasBackpack: true, lanyardColor: 0xffd27a },
+  "Bibin Raj": { shirt: 0x3b6998, pant: 0x1d2939, skin: 0xad724d, hairScale: 0.98, hairColor: 0x1a1512, hasBackpack: true, lanyardColor: 0x2ec4b6 },
+  "Muhammed Ishaque": { shirt: 0x2b7a6b, pant: 0x1f2428, skin: 0xcb9572, hairScale: 1.06, hairColor: 0x12100e, hasBackpack: true, lanyardColor: 0xe0a030 },
+  "Akshay": { shirt: 0xd4a238, pant: 0x2c3038, skin: 0xb47952, hairScale: 1.01, hairColor: 0x1c1714, hasBackpack: true, lanyardColor: 0xf4efe6 },
+  "Rafeek Sirajudeen": { shirt: 0x24477a, pant: 0x141820, skin: 0xc68c65, hairScale: 1.0, hairColor: 0x23201e, isFaculty: true, hasGlasses: true, tieColor: 0xd96b27, blazerColor: 0x1a2636 },
+  "Bini B Tr": { shirt: 0x7b2cbf, pant: 0x1f1d26, skin: 0xc9926b, hairScale: 1.05, hairColor: 0x1b1518, isFaculty: true, blazerColor: 0x3c1642 },
+  "Jayan P Vijayam": { shirt: 0x6e2b2b, pant: 0x191a1e, skin: 0xba805a, hairScale: 0.96, hairColor: 0x292624, isFaculty: true, hasGlasses: true, tieColor: 0xe0a030, blazerColor: 0x2b211e },
+  "Lijo": { shirt: 0x1d4e89, pant: 0x171b21, skin: 0xc38961, hairScale: 1.0, hairColor: 0x181513, isFaculty: true, tieColor: 0x2ec4b6, blazerColor: 0x162230 },
+  "Namya": { shirt: 0x9b2c5b, pant: 0x1e1d24, skin: 0xc8916a, hairScale: 1.06, hairColor: 0x151113, isFaculty: true, blazerColor: 0x43182b },
+  "Viswajith S": { shirt: 0x355c7d, pant: 0x191d22, skin: 0xbe845d, hairScale: 0.99, hairColor: 0x1c1917, isFaculty: true, hasGlasses: true, tieColor: 0xe63946, blazerColor: 0x1f2833 }
 };
 
 function stripBonePrefix(name) {
@@ -88,7 +88,7 @@ function normalizeMixamoClip(clip, targetBoneMap = null) {
 function loadFBXFile(loader, url) {
   return new Promise((resolve) => {
     const safeUrl = encodeURI(url);
-    const bustUrl = safeUrl + (safeUrl.includes("?") ? "&" : "?") + "v=239";
+    const bustUrl = safeUrl + (safeUrl.includes("?") ? "&" : "?") + "v=2311";
     loader.load(
       bustUrl,
       (obj) => {
@@ -131,9 +131,14 @@ function createAnatomicalNPC(options = {}) {
     pantColor = 0x1e2229,
     skinColor = 0xc68a62,
     hairScale = 1.0,
+    hairColor = 0x161310,
     isFaculty = false,
     isGhost = false,
-    hasBackpack = false
+    hasBackpack = false,
+    hasGlasses = false,
+    tieColor = null,
+    blazerColor = null,
+    lanyardColor = 0xffd27a
   } = options;
 
   const root = new THREE.Group();
@@ -144,7 +149,7 @@ function createAnatomicalNPC(options = {}) {
   const matShirt = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: shirtColor });
   const matPant = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: pantColor });
   const matSkin = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: skinColor });
-  const matHair = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: 0x161310 });
+  const matHair = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: hairColor });
   const matShoe = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: 0x181a1f });
   const matGear = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: 0x26292e });
   const matPack = matOpts ? new THREE.MeshBasicMaterial(matOpts) : new THREE.MeshLambertMaterial({ color: 0x3b4238 });
@@ -187,6 +192,24 @@ function createAnatomicalNPC(options = {}) {
   torso.position.y = 0.29;
   upperBody.add(torso);
 
+  if (!isGhost && blazerColor) {
+    const matBlazer = new THREE.MeshLambertMaterial({ color: blazerColor });
+    const leftPanel = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.54, 0.20), matBlazer);
+    leftPanel.position.set(-0.175, 0.29, 0.01);
+    const rightPanel = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.54, 0.20), matBlazer);
+    rightPanel.position.set(0.175, 0.29, 0.01);
+    const backPanel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.54, 0.07), matBlazer);
+    backPanel.position.set(0, 0.29, -0.105);
+    upperBody.add(leftPanel, rightPanel, backPanel);
+  }
+
+  if (!isGhost && isFaculty && tieColor) {
+    const matTie = new THREE.MeshLambertMaterial({ color: tieColor });
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.025), matTie);
+    tie.position.set(0, 0.38, 0.178);
+    upperBody.add(tie);
+  }
+
   const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.255, 12, 10), matShirt);
   shoulders.scale.set(1.25, 0.52, 0.76);
   shoulders.position.y = 0.56;
@@ -214,9 +237,16 @@ function createAnatomicalNPC(options = {}) {
   }
 
   if (!isFaculty && !isGhost) {
-    const idCard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.015), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
-    idCard.position.set(0.08, 0.32, 0.165);
-    upperBody.add(idCard);
+    const matLanyard = new THREE.MeshBasicMaterial({ color: lanyardColor });
+    const lanyardL = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.26, 0.012), matLanyard);
+    lanyardL.position.set(0.04, 0.46, 0.175);
+    lanyardL.rotation.z = -0.22;
+    const lanyardR = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.26, 0.012), matLanyard);
+    lanyardR.position.set(0.12, 0.46, 0.175);
+    lanyardR.rotation.z = 0.22;
+    const idCard = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.135, 0.018), new THREE.MeshBasicMaterial({ color: 0xf4efe6 }));
+    idCard.position.set(0.08, 0.31, 0.178);
+    upperBody.add(lanyardL, lanyardR, idCard);
   }
 
   // Head + features from game_2.html detail pass
@@ -248,7 +278,20 @@ function createAnatomicalNPC(options = {}) {
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), matHair);
       brow.position.set(s * 0.055, 0.052, 0.154);
       headGroup.add(eye, ear, brow);
+      if (hasGlasses) {
+        const frameMat = new THREE.MeshBasicMaterial({ color: 0x1b1d21 });
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.036, 0.014), frameMat);
+        rim.position.set(s * 0.055, 0.018, 0.162);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.14), frameMat);
+        arm.position.set(s * 0.092, 0.022, 0.095);
+        headGroup.add(rim, arm);
+      }
     });
+    if (hasGlasses) {
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.014), new THREE.MeshBasicMaterial({ color: 0x1b1d21 }));
+      bridge.position.set(0, 0.024, 0.164);
+      headGroup.add(bridge);
+    }
   }
   upperBody.add(headGroup);
 
@@ -572,6 +615,15 @@ function updateCharacterMixers(dt) {
   for (let i = 0; i < animatedHumanNPCs.length; i++) {
     animateAnatomicalNPC(animatedHumanNPCs[i], nowSec);
   }
+  if (playerChar && playerChar.meshGroup) {
+    const st = playerChar.activeState || "idle";
+    const targetOffsetY = (st === "crouchIdle") ? -0.38 : (st === "crouchWalk" ? -0.22 : 0);
+    if (playerChar._baseMeshY === undefined) {
+      playerChar._baseMeshY = playerChar.meshGroup.position.y;
+    }
+    const desiredY = playerChar._baseMeshY + targetOffsetY;
+    playerChar.meshGroup.position.y += (desiredY - playerChar.meshGroup.position.y) * Math.min(1, dt * 12);
+  }
 }
 
 function initCharactersAndNPCs(scene) {
@@ -594,6 +646,8 @@ function initCharactersAndNPCs(scene) {
       pantColor: look.pant || 0x1a1e24,
       skinColor: look.skin || 0xc68a62,
       hairScale: look.hairScale || 1.0,
+      hairColor: look.hairColor || 0x161310,
+      lanyardColor: look.lanyardColor || 0xffd27a,
       hasBackpack: true
     });
     npc.root.position.set(f.x, 0, f.z);
@@ -608,6 +662,10 @@ function initCharactersAndNPCs(scene) {
     pantColor: sirLook.pant,
     skinColor: sirLook.skin,
     hairScale: sirLook.hairScale,
+    hairColor: sirLook.hairColor || 0x23201e,
+    hasGlasses: sirLook.hasGlasses,
+    tieColor: sirLook.tieColor,
+    blazerColor: sirLook.blazerColor,
     isFaculty: true
   });
   rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
@@ -629,6 +687,10 @@ function initCharactersAndNPCs(scene) {
       pantColor: look.pant || 0x1c1c1c,
       skinColor: look.skin || 0xc68a62,
       hairScale: look.hairScale || 1.0,
+      hairColor: look.hairColor || 0x161310,
+      hasGlasses: look.hasGlasses,
+      tieColor: look.tieColor,
+      blazerColor: look.blazerColor,
       isFaculty: true
     });
     npc.root.position.set(p.x1, p.y, p.z1);
