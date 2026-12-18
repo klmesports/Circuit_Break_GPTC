@@ -728,3 +728,9 @@ window.addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+window.addEventListener("DOMContentLoaded", () => {
+  try {
+    if (typeof updateTouchVisibility === "function") updateTouchVisibility();
+  } catch (e) {}
+});
