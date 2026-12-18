@@ -1409,6 +1409,7 @@ function createAnatomicalNPC(options = {}) {
     isFaculty,
     role,
     activeState: "idle",
+    _walkPhase: options.walkPhase || 0,
     setAnimState(state) { this.activeState = state; },
     _parts: {
       matShirt, matPant, matSkin, matHair, matShoe, matLip,
@@ -1428,24 +1429,54 @@ function animateAnatomicalNPC(ch, nowSec) {
   if (!ch || !ch.root || !ch.root.visible) return;
   const st = ch.activeState || "idle";
   const moving = st === "walk" || st === "run" || st === "crouchWalk";
-  const rate = st === "run" ? 12.0 : st === "crouchWalk" ? 5.2 : 7.5;
-  const amp = st === "run" ? 0.72 : st === "crouchWalk" ? 0.34 : (ch.role === "teacher" ? 0.24 : 0.48);
-  const t = nowSec * rate;
+  const phase = ch._walkPhase || 0;
+  const rate = st === "run" ? 12.5 : st === "crouchWalk" ? 5.8 : (ch.role === "teacher" ? 6.2 : 7.8);
+  const legAmp = st === "run" ? 0.72 : st === "crouchWalk" ? 0.34 : (ch.role === "teacher" ? 0.22 : 0.52);
+  const armAmp = st === "run" ? 0.85 : st === "crouchWalk" ? 0.36 : (ch.role === "teacher" ? 0.26 : 0.62);
+  const t = nowSec * rate + phase;
 
   if (moving) {
-    ch.leftLeg.rotation.x = Math.sin(t) * amp;
-    ch.rightLeg.rotation.x = -Math.sin(t) * amp;
-    if (ch.leftLeg.knee) ch.leftLeg.knee.rotation.x = Math.max(0, -Math.cos(t) * amp * 0.65);
-    if (ch.rightLeg.knee) ch.rightLeg.knee.rotation.x = Math.max(0, Math.cos(t) * amp * 0.65);
-    ch.leftArm.rotation.x = -Math.sin(t) * amp * 0.7;
-    ch.rightArm.rotation.x = Math.sin(t) * amp * 0.7;
+    const s = Math.sin(t);
+    const c = Math.cos(t);
+    ch.leftLeg.rotation.x = s * legAmp;
+    ch.rightLeg.rotation.x = -s * legAmp;
+    if (ch.leftLeg.knee) ch.leftLeg.knee.rotation.x = Math.max(0, -c * legAmp * 0.75);
+    if (ch.rightLeg.knee) ch.rightLeg.knee.rotation.x = Math.max(0, c * legAmp * 0.75);
+
+    ch.leftArm.rotation.x = -s * armAmp;
+    ch.rightArm.rotation.x = s * armAmp;
+    ch.leftArm.rotation.z = 0.08 + Math.max(0, -s) * 0.12;
+    ch.rightArm.rotation.z = -0.08 - Math.max(0, s) * 0.12;
+    if (ch.leftArm.elbow) ch.leftArm.elbow.rotation.x = -0.22 - Math.max(0, -s) * 0.35;
+    if (ch.rightArm.elbow) ch.rightArm.elbow.rotation.x = -0.22 - Math.max(0, s) * 0.35;
+
+    if (ch.upperBody) {
+      ch.upperBody.position.y = 0.90 + Math.abs(c) * (st === "run" ? 0.06 : 0.035);
+      ch.upperBody.rotation.y = s * 0.08;
+    }
+    if (ch.pelvis) ch.pelvis.rotation.z = c * 0.03;
+    if (ch._parts && ch._parts.sareeDrapeMesh && ch._parts.sareeDrapeMesh.visible) {
+      ch._parts.sareeDrapeMesh.rotation.z = c * 0.025;
+      ch._parts.sareeDrapeMesh.rotation.x = Math.abs(s) * 0.03;
+    }
   } else {
     ch.leftLeg.rotation.x = 0;
     ch.rightLeg.rotation.x = 0;
     if (ch.leftLeg.knee) ch.leftLeg.knee.rotation.x = 0;
     if (ch.rightLeg.knee) ch.rightLeg.knee.rotation.x = 0;
-    ch.leftArm.rotation.x = Math.sin(nowSec * 2.0) * 0.04;
-    ch.rightArm.rotation.x = -Math.sin(nowSec * 2.0) * 0.04;
+    ch.leftArm.rotation.x = Math.sin(nowSec * 2.0 + phase) * 0.05;
+    ch.rightArm.rotation.x = -Math.sin(nowSec * 2.0 + phase) * 0.05;
+    ch.leftArm.rotation.z = 0.06;
+    ch.rightArm.rotation.z = -0.06;
+    if (ch.upperBody) {
+      ch.upperBody.position.y = 0.90 + Math.sin(nowSec * 2.0 + phase) * 0.012;
+      ch.upperBody.rotation.y = 0;
+    }
+    if (ch.pelvis) ch.pelvis.rotation.z = 0;
+    if (ch._parts && ch._parts.sareeDrapeMesh) {
+      ch._parts.sareeDrapeMesh.rotation.z = 0;
+      ch._parts.sareeDrapeMesh.rotation.x = 0;
+    }
   }
   if (ch.teaching) {
     ch.rightArm.rotation.x = -0.45 + Math.sin(nowSec * 1.8) * 0.28;
@@ -1701,9 +1732,9 @@ function initCharactersAndNPCs(scene) {
     { name: "Muhammed Ishaque", x: 22.5, z: 12.5 },
     { name: "Akshay", x: -18.5, z: 4.5 }
   ];
-  friendsData.forEach((f) => {
+  friendsData.forEach((f, idx) => {
     const profile = NPC_PROFILES[f.name] || NPC_PROFILES["Abin"];
-    const npc = createAnatomicalNPC({ profile, label: f.name });
+    const npc = createAnatomicalNPC({ profile, label: f.name, walkPhase: idx * 1.15 });
     npc.root.position.set(f.x, 0, f.z);
     scene.add(npc.root);
     animatedHumanNPCs.push(npc);
@@ -1711,7 +1742,7 @@ function initCharactersAndNPCs(scene) {
   });
 
   const sirProfile = NPC_PROFILES["Rafeek Sirajudeen"];
-  rafeekSirNPC = createAnatomicalNPC({ profile: sirProfile, label: "Rafeek Sirajudeen" });
+  rafeekSirNPC = createAnatomicalNPC({ profile: sirProfile, label: "Rafeek Sirajudeen", walkPhase: 0.4 });
   rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
   rafeekSirNPC.teaching = true;
   scene.add(rafeekSirNPC.root);
@@ -1724,9 +1755,9 @@ function initCharactersAndNPCs(scene) {
     { name: "Namya", x1: -19, z1: -10, x2: -19, z2: 8, y: 0, speed: 2.1, range: 8.0 },
     { name: "Viswajith S", x1: -10, z1: 16, x2: 14, z2: 16, y: 0, speed: 2.5, range: 9.0 }
   ];
-  patrolList.forEach((p) => {
+  patrolList.forEach((p, idx) => {
     const profile = NPC_PROFILES[p.name] || NPC_PROFILES["Lijo"];
-    const npc = createAnatomicalNPC({ profile, label: p.name });
+    const npc = createAnatomicalNPC({ profile, label: p.name, walkPhase: idx * 1.35 + 0.5 });
     npc.root.position.set(p.x1, p.y, p.z1);
     const cone = new THREE.Mesh(
       new THREE.RingGeometry(0.4, p.range, 16, 1, -Math.PI / 6, Math.PI / 3),
@@ -1757,7 +1788,7 @@ function initCharactersAndNPCs(scene) {
         hasBackpack: true,
         hasIdCard: true
       };
-      const npc = createAnatomicalNPC({ profile, label: name });
+      const npc = createAnatomicalNPC({ profile, label: name, walkPhase: i * 0.9 });
       npc.root.position.set(-7 + i * 2.8, 0, -3);
       npc.root.visible = false;
       scene.add(npc.root);
