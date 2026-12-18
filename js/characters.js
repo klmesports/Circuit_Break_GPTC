@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - FBX 3D Characters, NPCs & Animation Mixer
- * KLM Esports | Version 2.3.0
+ * KLM Esports | Version 2.3.1 (Safe Clone + Auto-Scale + Fallback Mesh)
  */
 
 let playerChar = null;
@@ -51,17 +51,50 @@ function loadFBXFile(loader, url) {
       (obj) => resolve(obj),
       undefined,
       (err) => {
-        console.warn("FBX load skipped:", url, err);
+        console.error("[FBX FAIL]", url, err);
         resolve(null);
       }
     );
   });
 }
 
+function safeCloneFBX(src) {
+  if (!src) return null;
+  if (THREE.SkeletonUtils && typeof THREE.SkeletonUtils.clone === "function") {
+    return THREE.SkeletonUtils.clone(src);
+  }
+  const cloned = src.clone(true);
+  const bones = {};
+  cloned.traverse((d) => { if (d.isBone) bones[d.name] = d; });
+  cloned.traverse((d) => {
+    if (d.isSkinnedMesh && d.skeleton) {
+      const newBones = d.skeleton.bones.map((b) => bones[b.name] || b);
+      d.bind(new THREE.Skeleton(newBones, d.skeleton.boneInverses));
+    }
+  });
+  return cloned;
+}
+
+function createFallbackMesh(shirtColor = 0xe0a030) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.26, 0.9, 4, 8) : new THREE.CylinderGeometry(0.26, 0.28, 1.35, 12),
+    new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 })
+  );
+  body.position.y = 0.92;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc9926b, roughness: 0.6 })
+  );
+  head.position.y = 1.72;
+  g.add(body, head);
+  return g;
+}
+
 async function preloadFBXAssets() {
   if (FBX_ASSETS.loaded) return FBX_ASSETS;
   if (typeof THREE.FBXLoader === "undefined") {
-    console.warn("FBXLoader not found.");
+    console.error("[FBX] THREE.FBXLoader missing! Check index.html script URL.");
     return FBX_ASSETS;
   }
   const loader = new THREE.FBXLoader();
@@ -75,11 +108,22 @@ async function preloadFBXAssets() {
   ]);
 
   FBX_ASSETS.models.student = student;
-  FBX_ASSETS.models.sir = sir;
-  FBX_ASSETS.models.madam = madam;
+  FBX_ASSETS.models.sir = sir || student;
+  FBX_ASSETS.models.madam = madam || student;
+
   if (idle && idle.animations && idle.animations[0]) FBX_ASSETS.anims.idle = idle.animations[0];
   if (walk && walk.animations && walk.animations[0]) FBX_ASSETS.anims.walk = walk.animations[0];
   if (run && run.animations && run.animations[0]) FBX_ASSETS.anims.run = run.animations[0];
+
+  console.log("[FBX] Loaded:", {
+    student: !!student,
+    sir: !!sir,
+    madam: !!madam,
+    idle: !!FBX_ASSETS.anims.idle,
+    walk: !!FBX_ASSETS.anims.walk,
+    run: !!FBX_ASSETS.anims.run
+  });
+
   FBX_ASSETS.loaded = true;
   return FBX_ASSETS;
 }
@@ -109,16 +153,23 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
   let actions = {};
   let meshGroup = null;
 
-  if (src && typeof THREE.SkeletonUtils !== "undefined") {
-    meshGroup = THREE.SkeletonUtils.clone(src);
-    meshGroup.scale.setScalar(0.01);
+  if (src) {
+    meshGroup = safeCloneFBX(src);
+    const box = new THREE.Box3().setFromObject(meshGroup);
+    const height = box.max.y - box.min.y;
+    const s = height > 20 ? 0.01 : 1.0;
+    meshGroup.scale.setScalar(s);
+
+    box.setFromObject(meshGroup);
+    if (isFinite(box.min.y)) meshGroup.position.y -= box.min.y;
+
     meshGroup.traverse((child) => {
       if (child.isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
         if (shirtColor && child.material && child.material.color) {
           child.material = child.material.clone();
-          child.material.color.setHex(shirtColor);
+          child.material.color.multiply(new THREE.Color(shirtColor));
         }
       }
     });
@@ -134,6 +185,9 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
       }
     });
     allMixers.push(mixer);
+  } else {
+    meshGroup = createFallbackMesh(shirtColor || (isFaculty ? 0x8b2635 : 0xe0a030));
+    root.add(meshGroup);
   }
 
   const tagSprite = label
@@ -176,47 +230,29 @@ function updateCharacterMixers(dt) {
 }
 
 function initCharactersAndNPCs(scene) {
-  playerChar = attachFBXCharacter(scene, "student", {
-    label: getDisplayName(),
-    isFaculty: false
-  });
+  playerChar = attachFBXCharacter(scene, "student", { label: getDisplayName(), isFaculty: false });
 
-  ghostChar = attachFBXCharacter(scene, "student", {
-    label: "ടോപ്പ് 1 റെക്കോർഡ്",
-    isFaculty: false
-  });
+  ghostChar = attachFBXCharacter(scene, "student", { label: "ടോപ്പ് 1 റെക്കോർഡ്", isFaculty: false });
   ghostChar.root.traverse((obj) => {
     if (obj.isMesh && obj.material) {
-      obj.material = new THREE.MeshLambertMaterial({
-        color: 0x2ec4b6,
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false
-      });
+      obj.material = new THREE.MeshLambertMaterial({ color: 0x2ec4b6, transparent: true, opacity: 0.35, depthWrite: false });
     }
   });
   ghostChar.root.visible = false;
 
   const friendsData = [
-    { name: "Abin", x: -3.2, z: -6.5, color: 0x5a5042 },
-    { name: "Bibin Raj", x: 3.4, z: -6.5, color: 0x9bc0d9 },
-    { name: "Muhammed Ishaque", x: 22.5, z: 12.5, color: 0xdccbb0 },
-    { name: "Akshay", x: -18.5, z: 4.5, color: 0xd6d4ce }
+    { name: "Abin", x: -3.2, z: -6.5, color: 0xd9c3a5 },
+    { name: "Bibin Raj", x: 3.4, z: -6.5, color: 0xcbe2f0 },
+    { name: "Muhammed Ishaque", x: 22.5, z: 12.5, color: 0xf0e4cf },
+    { name: "Akshay", x: -18.5, z: 4.5, color: 0xe6e4de }
   ];
   friendsData.forEach((f) => {
-    const npc = attachFBXCharacter(scene, "student", {
-      label: f.name,
-      isFaculty: false,
-      shirtColor: f.color
-    });
+    const npc = attachFBXCharacter(scene, "student", { label: f.name, isFaculty: false, shirtColor: f.color });
     npc.root.position.set(f.x, 0, f.z);
     squadNPCs.push({ ...npc, name: f.name, homeX: f.x, homeZ: f.z, busyTimer: 0 });
   });
 
-  rafeekSirNPC = attachFBXCharacter(scene, "sir", {
-    label: "Rafeek Sirajudeen",
-    isFaculty: true
-  });
+  rafeekSirNPC = attachFBXCharacter(scene, "sir", { label: "Rafeek Sirajudeen", isFaculty: true });
   rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
   rafeekSirNPC.teaching = true;
 
@@ -228,22 +264,11 @@ function initCharactersAndNPCs(scene) {
     { name: "Viswajith S", key: "sir", x1: -10, z1: 16, x2: 14, z2: 16, y: 0, speed: 2.5, range: 9.0 }
   ];
   patrolList.forEach((p) => {
-    const npc = attachFBXCharacter(scene, p.key, {
-      label: p.name,
-      isFaculty: true
-    });
+    const npc = attachFBXCharacter(scene, p.key, { label: p.name, isFaculty: true });
     npc.root.position.set(p.x1, p.y, p.z1);
     const cone = new THREE.Mesh(
       new THREE.RingGeometry(0.4, p.range, 20, 1, -Math.PI / 6, Math.PI / 3),
-      new THREE.MeshBasicMaterial({
-        color: 0xe63946,
-        transparent: true,
-        opacity: 0.24,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3
-      })
+      new THREE.MeshBasicMaterial({ color: 0xe63946, transparent: true, opacity: 0.24, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
     );
     cone.rotation.x = -Math.PI / 2;
     cone.rotation.z = -Math.PI / 2;
@@ -253,11 +278,7 @@ function initCharactersAndNPCs(scene) {
   });
 
   CAST.forEach(([name, , color], i) => {
-    const npc = attachFBXCharacter(scene, "student", {
-      label: name,
-      isFaculty: false,
-      shirtColor: color
-    });
+    const npc = attachFBXCharacter(scene, "student", { label: name, isFaculty: false, shirtColor: color });
     npc.root.position.set(-7 + i * 2.8, 0, -3);
     npc.root.visible = false;
     cast[name] = npc;
