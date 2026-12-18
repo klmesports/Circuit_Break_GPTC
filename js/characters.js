@@ -1,6 +1,6 @@
 /**
- * CIRCUIT BREAK: GPTC PUNALUR - FBX Player + Smooth Low-Poly Faculty/NPCs
- * KLM Esports | Version 2.3.7 (Low-Poly Articulated Faculty + Proximity LOD)
+ * CIRCUIT BREAK: GPTC PUNALUR - FBX 3D Characters, NPCs & Animation Mixer
+ * KLM Esports | Version 2.3.6 (Bone Remap + Safe CrossFade + Jump/Crouch Anims)
  */
 
 let playerChar = null;
@@ -13,17 +13,19 @@ const cast = {};
 
 const FBX_ASSETS = {
   models: { student: null, sir: null, madam: null },
-  anims: { idle: null, walk: null, run: null },
+  anims: {
+    idle: null,
+    walk: null,
+    run: null,
+    jump: null,
+    crouchIdle: null,
+    crouchWalk: null
+  },
   loaded: false
 };
 
 const allMixers = [];
 const fallbackTargets = [];
-const lodCharacters = [];
-const lowPolyAnimated = [];
-
-const FBX_DETAIL_DIST_SQ = 18 * 18;
-const MIXER_UPDATE_DIST_SQ = 26 * 26;
 
 function stripBonePrefix(name) {
   return String(name || "")
@@ -73,12 +75,17 @@ function normalizeMixamoClip(clip, targetBoneMap = null) {
 
 function loadFBXFile(loader, url) {
   return new Promise((resolve) => {
-    const bustUrl = url + (url.includes("?") ? "&" : "?") + "v=237";
+    const safeUrl = encodeURI(url);
+    const bustUrl = safeUrl + (safeUrl.includes("?") ? "&" : "?") + "v=236";
     loader.load(
       bustUrl,
       (obj) => {
+        let meshCount = 0;
         obj.traverse((ch) => {
-          if (ch.isMesh) ch.frustumCulled = false;
+          if (ch.isMesh) {
+            meshCount++;
+            ch.frustumCulled = false;
+          }
         });
         resolve(obj);
       },
@@ -111,82 +118,20 @@ function safeCloneFBX(src) {
   return cloned;
 }
 
-// ഒരുപാട് ബോക്സി അല്ലാത്ത സ്മൂത്ത് ലോ-പോളി മനുഷ്യരൂപം (Capsule / Rounded shapes)
-function createSmoothLowPolyCharacter(shirtColor = 0xe0a030, isFaculty = false, isMadam = false) {
+function createFallbackMesh(shirtColor = 0xe0a030) {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xc9926b });
-  const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
-  const pantMat = new THREE.MeshLambertMaterial({ color: isMadam ? 0x5c2c48 : (isFaculty ? 0x2a2f3a : 0x2c3e50) });
-  const hairMat = new THREE.MeshLambertMaterial({ color: 0x1e1a18 });
-
-  // Torso (smooth cylinder)
-  const upperBody = new THREE.Group();
-  upperBody.position.y = 0.88;
-
-  const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(isMadam ? 0.19 : 0.21, isMadam ? 0.23 : 0.18, 0.56, 10),
-    shirtMat
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.28, 1.32, 12),
+    new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 })
   );
-  torso.position.y = 0.28;
-  upperBody.add(torso);
-
-  // Shoulders (rounded)
-  const shoulders = new THREE.Mesh(
-    new THREE.SphereGeometry(isMadam ? 0.20 : 0.22, 10, 8),
-    shirtMat
+  body.position.y = 0.88;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc9926b, roughness: 0.6 })
   );
-  shoulders.scale.set(1.1, 0.45, 0.72);
-  shoulders.position.y = 0.54;
-  upperBody.add(shoulders);
-
-  // Neck & Head
-  const head = new THREE.Group();
-  head.position.y = 0.74;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skinMat);
-  head.add(skull);
-
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.152, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    hairMat
-  );
-  hair.position.y = 0.01;
-  head.add(hair);
-  upperBody.add(head);
-
-  // Arms
-  const makeArm = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.24, 0.50, 0);
-    const armMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.46, 8), skinMat);
-    armMesh.position.y = -0.22;
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.058, 0.18, 8), shirtMat);
-    sleeve.position.y = -0.07;
-    pivot.add(armMesh, sleeve);
-    return pivot;
-  };
-  const leftArm = makeArm(-1);
-  const rightArm = makeArm(1);
-  upperBody.add(leftArm, rightArm);
-
-  g.add(upperBody);
-
-  // Legs
-  const makeLeg = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.105, 0.84, 0);
-    const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.058, 0.76, 8), pantMat);
-    legMesh.position.y = -0.38;
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), hairMat);
-    shoe.scale.set(0.95, 0.55, 1.45);
-    shoe.position.set(0, -0.78, 0.03);
-    pivot.add(legMesh, shoe);
-    return pivot;
-  };
-  const leftLeg = makeLeg(-1);
-  const rightLeg = makeLeg(1);
-  g.add(leftLeg, rightLeg);
-
-  return { group: g, upperBody, head, leftArm, rightArm, leftLeg, rightLeg };
+  head.position.y = 1.72;
+  g.add(body, head);
+  return g;
 }
 
 async function preloadFBXAssets() {
@@ -194,17 +139,31 @@ async function preloadFBXAssets() {
   if (typeof THREE.FBXLoader === "undefined") return FBX_ASSETS;
 
   const loader = new THREE.FBXLoader();
-  // സാറന്മാർക്ക് FBX വേണ്ടാത്തതിനാൽ student + animations മാത്രം ലോഡ് ചെയ്യുന്നു (ലാഗ് & ഡാറ്റ കുറയും)
-  const [student, idle, walk, run] = await Promise.all([
+  const [
+    student,
+    sir,
+    madam,
+    idle,
+    walk,
+    run,
+    jump,
+    crouchIdle,
+    crouchWalk
+  ] = await Promise.all([
     loadFBXFile(loader, "./models/student.fbx"),
-    loadFBXFile(loader, "./models/Unarmed%20Idle%2001.fbx"),
-    loadFBXFile(loader, "./models/Walking.fbx"),
-    loadFBXFile(loader, "./models/Running%20%281%29.fbx")
+    loadFBXFile(loader, "./models/sir.fbx"),
+    loadFBXFile(loader, "./models/madam.fbx"),
+    loadFBXFile(loader, "./models/idle.fbx"),
+    loadFBXFile(loader, "./models/walk.fbx"),
+    loadFBXFile(loader, "./models/run.fbx"),
+    loadFBXFile(loader, "./models/Jumping.fbx"),
+    loadFBXFile(loader, "./models/Crouching Idle.fbx"),
+    loadFBXFile(loader, "./models/Crouched Walking (1).fbx")
   ]);
 
   FBX_ASSETS.models.student = student;
-  FBX_ASSETS.models.sir = null;
-  FBX_ASSETS.models.madam = null;
+  FBX_ASSETS.models.sir = sir || student;
+  FBX_ASSETS.models.madam = madam || student;
 
   const studentBoneMap = collectBoneMap(student);
   const pickClip = (obj) =>
@@ -219,6 +178,9 @@ async function preloadFBXAssets() {
       : null);
   FBX_ASSETS.anims.walk = pickClip(walk) || FBX_ASSETS.anims.idle;
   FBX_ASSETS.anims.run = pickClip(run) || FBX_ASSETS.anims.walk;
+  FBX_ASSETS.anims.jump = pickClip(jump) || FBX_ASSETS.anims.idle;
+  FBX_ASSETS.anims.crouchIdle = pickClip(crouchIdle) || FBX_ASSETS.anims.idle;
+  FBX_ASSETS.anims.crouchWalk = pickClip(crouchWalk) || FBX_ASSETS.anims.crouchIdle || FBX_ASSETS.anims.walk;
 
   FBX_ASSETS.loaded = true;
   return FBX_ASSETS;
@@ -250,8 +212,16 @@ function applyBoneFallback(entry, nowSec) {
   if (!ch || !ch.root || !ch.root.visible || !refs) return;
 
   const state = ch.activeState || "idle";
-  const rate = state === "run" ? 11.5 : state === "walk" ? 6.8 : 2.2;
-  const amp = state === "run" ? 0.75 : state === "walk" ? 0.42 : 0.06;
+  const rate =
+    state === "run" ? 11.5 :
+    state === "walk" ? 6.8 :
+    state === "crouchWalk" ? 5.2 :
+    state === "jump" ? 8.0 : 2.2;
+  const amp =
+    state === "run" ? 0.75 :
+    state === "walk" ? 0.42 :
+    state === "crouchWalk" ? 0.32 :
+    state === "jump" ? 0.65 : 0.06;
   const t = nowSec * rate;
 
   const restore = (bone, rotX, rotZ) => {
@@ -262,32 +232,36 @@ function applyBoneFallback(entry, nowSec) {
     if (rotZ) bone.rotateZ(rotZ);
   };
 
+  const crouchOffset = (state === "crouchIdle" || state === "crouchWalk") ? 0.45 : 0;
+
   restore(refs.leftArm, Math.sin(t) * amp * 0.45, 0.95 + Math.sin(t * 0.5) * 0.04);
   restore(refs.rightArm, -Math.sin(t) * amp * 0.45, -0.95 - Math.sin(t * 0.5) * 0.04);
   restore(refs.leftForeArm, -Math.max(0.25, 0.65 + Math.sin(t) * amp * 0.35), 0);
   restore(refs.rightForeArm, -Math.max(0.25, 0.65 - Math.sin(t) * amp * 0.35), 0);
-  restore(refs.leftUpLeg, -Math.sin(t) * amp, 0);
-  restore(refs.rightUpLeg, Math.sin(t) * amp, 0);
-  restore(refs.leftLeg, -Math.max(0, Math.cos(t) * amp * 0.6), 0);
-  restore(refs.rightLeg, -Math.max(0, -Math.cos(t) * amp * 0.6), 0);
+  restore(refs.leftUpLeg, -Math.sin(t) * amp - crouchOffset, 0);
+  restore(refs.rightUpLeg, Math.sin(t) * amp - crouchOffset, 0);
+  restore(refs.leftLeg, -Math.max(0, Math.cos(t) * amp * 0.6) - crouchOffset * 0.6, 0);
+  restore(refs.rightLeg, -Math.max(0, -Math.cos(t) * amp * 0.6) - crouchOffset * 0.6, 0);
   if (refs.spine) {
     const base = baseQuats.get(refs.spine.uuid);
     if (base) refs.spine.quaternion.copy(base);
-    refs.spine.rotateX(state === "idle" ? Math.sin(t * 0.7) * 0.03 : 0.12);
+    refs.spine.rotateX(
+      state === "idle" ? Math.sin(t * 0.7) * 0.03 :
+      (state === "crouchIdle" || state === "crouchWalk") ? 0.25 : 0.12
+    );
   }
 }
 
 function attachFBXCharacter(scene, modelKey, options = {}) {
-  const { isFaculty = false, shirtColor = null, alwaysHighDetail = false, skipFBX = false } = options;
-  const isMadam = modelKey === "madam";
+  const { label = "", isFaculty = false, shirtColor = null } = options;
   const root = new THREE.Group();
 
   const contactShadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 12),
+    new THREE.CircleGeometry(0.42, 16),
     new THREE.MeshBasicMaterial({
       color: 0x0a0705,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.36,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -4,
@@ -298,11 +272,7 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
   contactShadow.position.y = 0.08;
   root.add(contactShadow);
 
-  const defaultColor = isMadam ? 0x9b2c5a : (isFaculty ? 0x3b5998 : 0xe0a030);
-  const lowPoly = createSmoothLowPolyCharacter(shirtColor || defaultColor, isFaculty, isMadam);
-  root.add(lowPoly.group);
-
-  const src = (skipFBX || isFaculty) ? null : FBX_ASSETS.models[modelKey];
+  const src = FBX_ASSETS.models[modelKey] || FBX_ASSETS.models.student;
   let mixer = null;
   const actions = {};
   let meshGroup = null;
@@ -313,8 +283,8 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
     meshGroup.traverse((child) => {
       if (child.isMesh) {
         hasRealMesh = true;
-        child.castShadow = alwaysHighDetail;
-        child.receiveShadow = false;
+        child.castShadow = true;
+        child.receiveShadow = true;
         if (shirtColor && child.material && child.material.color) {
           child.material = child.material.clone();
           child.material.color.multiply(new THREE.Color(shirtColor));
@@ -335,14 +305,20 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
 
       const boneMap = collectBoneMap(meshGroup);
       mixer = new THREE.AnimationMixer(meshGroup);
-      ["idle", "walk", "run"].forEach((k) => {
+      const animKeys = ["idle", "walk", "run", "jump", "crouchIdle", "crouchWalk"];
+      animKeys.forEach((k) => {
         const rawClip = FBX_ASSETS.anims[k];
         if (rawClip) {
           const clip = normalizeMixamoClip(rawClip, boneMap);
           const act = mixer.clipAction(clip);
           act.enabled = true;
           act.paused = false;
-          act.setLoop(THREE.LoopRepeat, Infinity);
+          if (k === "jump") {
+            act.setLoop(THREE.LoopOnce, 1);
+            act.clampWhenFinished = true;
+          } else {
+            act.setLoop(THREE.LoopRepeat, Infinity);
+          }
           act.setEffectiveTimeScale(1);
           actions[k] = act;
         }
@@ -353,12 +329,9 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
     }
   }
 
-  if (hasRealMesh && !alwaysHighDetail) {
-    meshGroup.visible = false;
-    lowPoly.group.visible = true;
-  } else if (hasRealMesh) {
-    meshGroup.visible = true;
-    lowPoly.group.visible = false;
+  if (!hasRealMesh) {
+    meshGroup = createFallbackMesh(shirtColor || (isFaculty ? 0x8b2635 : 0xe0a030));
+    root.add(meshGroup);
   }
 
   scene.add(root);
@@ -371,19 +344,17 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
     });
   }
 
+  const dummyJoint = { rotation: { x: 0, y: 0, z: 0 }, position: { y: 0 }, knee: { rotation: { x: 0 } }, elbow: { rotation: { x: 0 } } };
   const ch = {
     root,
     meshGroup,
-    lowPolyGroup: lowPoly.group,
-    hasRealMesh,
-    alwaysHighDetail,
     mixer,
     actions,
     activeState: "idle",
     setAnimState(state) {
       const nextAct = this.actions[state] || this.actions.idle;
       const prevAct = this.actions[this.activeState];
-      if (nextAct && (!nextAct.isRunning() || this.activeState !== state)) {
+      if (nextAct && (!nextAct.isRunning() || this.activeState !== state || state === "jump")) {
         nextAct.enabled = true;
         nextAct.paused = false;
         nextAct.setEffectiveTimeScale(1);
@@ -397,77 +368,29 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
       }
       this.activeState = state;
     },
-    upperBody: lowPoly.upperBody,
-    head: lowPoly.head,
-    leftArm: lowPoly.leftArm,
-    rightArm: lowPoly.rightArm,
-    leftLeg: lowPoly.leftLeg,
-    rightLeg: lowPoly.rightLeg,
+    upperBody: { position: { y: 0.9 }, rotation: { x: 0 } },
+    head: dummyJoint,
+    leftArm: dummyJoint,
+    rightArm: dummyJoint,
+    leftLeg: dummyJoint,
+    rightLeg: dummyJoint,
     isFaculty
   };
 
   if (hasRealMesh && refs.hips) {
     fallbackTargets.push({ ch, refs, baseQuats, hips: refs.hips });
-  } else {
-    lowPolyAnimated.push(ch);
   }
-  lodCharacters.push(ch);
   return ch;
 }
 
-function updateCharacterMixers(dt, camera = null) {
+function updateCharacterMixers(dt) {
   const nowSec = performance.now() * 0.001;
-  const clampedDt = Math.min(dt, 0.05);
-  const camPos = camera ? camera.position : (playerChar && playerChar.root ? playerChar.root.position : null);
-
-  for (let i = 0; i < lodCharacters.length; i++) {
-    const ch = lodCharacters[i];
-    if (!ch || !ch.root || !ch.root.visible) {
-      if (ch && ch.mixer) {
-        Object.values(ch.actions).forEach((a) => { a.paused = true; });
-      }
-      continue;
-    }
-
-    const distSq = camPos ? ch.root.position.distanceToSquared(camPos) : 0;
-    const useFBX = ch.hasRealMesh && (ch.alwaysHighDetail || distSq <= FBX_DETAIL_DIST_SQ);
-
-    if (ch.hasRealMesh && ch.meshGroup && ch.lowPolyGroup) {
-      ch.meshGroup.visible = useFBX;
-      ch.lowPolyGroup.visible = !useFBX;
-    }
-
-    const shouldAnimate = useFBX && (!camPos || ch.alwaysHighDetail || distSq <= MIXER_UPDATE_DIST_SQ);
-    if (ch.mixer) {
-      Object.values(ch.actions).forEach((a) => { a.paused = !shouldAnimate; });
-      if (shouldAnimate) ch.mixer.update(clampedDt);
-    }
+  for (let i = 0; i < allMixers.length; i++) {
+    allMixers[i].update(dt);
   }
-
-  // സ്മൂത്ത് ലോ-പോളി സാറന്മാർക്ക് ലളിതമായ നടപ്പ് / ഇളക്കം
-  for (let i = 0; i < lowPolyAnimated.length; i++) {
-    const ch = lowPolyAnimated[i];
-    if (!ch.root || !ch.root.visible) continue;
-    const state = ch.activeState || "idle";
-    const speed = state === "run" ? 10 : (state === "walk" ? 5.5 : 1.8);
-    const amp = state === "run" ? 0.65 : (state === "walk" ? 0.42 : 0.04);
-    const t = nowSec * speed + i;
-    ch.leftLeg.rotation.x = Math.sin(t) * amp;
-    ch.rightLeg.rotation.x = -Math.sin(t) * amp;
-    ch.leftArm.rotation.x = -Math.sin(t) * amp * 0.7;
-    ch.rightArm.rotation.x = Math.sin(t) * amp * 0.7;
-  }
-
   for (let i = 0; i < fallbackTargets.length; i++) {
     const entry = fallbackTargets[i];
-    const ch = entry.ch;
-    if (!ch || !ch.root || !ch.root.visible || !ch.hasRealMesh) continue;
-    if (ch.meshGroup && !ch.meshGroup.visible) continue;
-
-    const distSq = camPos ? ch.root.position.distanceToSquared(camPos) : 0;
-    if (!ch.alwaysHighDetail && camPos && distSq > MIXER_UPDATE_DIST_SQ) continue;
-
-    const hasActions = ch.actions && Object.keys(ch.actions).length > 0;
+    const hasActions = entry.ch.actions && Object.keys(entry.ch.actions).length > 0;
     const base = entry.baseQuats.get(entry.hips.uuid);
     const mixerMoved = base ? entry.hips.quaternion.angleTo(base) > 0.015 : false;
     if (!hasActions || !mixerMoved) {
@@ -477,12 +400,12 @@ function updateCharacterMixers(dt, camera = null) {
 }
 
 function initCharactersAndNPCs(scene) {
-  playerChar = attachFBXCharacter(scene, "student", { label: getDisplayName(), isFaculty: false, alwaysHighDetail: true });
+  playerChar = attachFBXCharacter(scene, "student", { label: getDisplayName(), isFaculty: false });
 
-  ghostChar = attachFBXCharacter(scene, "student", { label: "ടോപ്പ് 1 റെക്കോർഡ്", isFaculty: false, skipFBX: true });
+  ghostChar = attachFBXCharacter(scene, "student", { label: "ടോപ്പ് 1 റെക്കോർഡ്", isFaculty: false });
   ghostChar.root.traverse((obj) => {
     if (obj.isMesh && obj.material) {
-      obj.material = new THREE.MeshBasicMaterial({ color: 0x2ec4b6, transparent: true, opacity: 0.35, depthWrite: false });
+      obj.material = new THREE.MeshLambertMaterial({ color: 0x2ec4b6, transparent: true, opacity: 0.35, depthWrite: false });
     }
   });
   ghostChar.root.visible = false;
@@ -499,20 +422,19 @@ function initCharactersAndNPCs(scene) {
     squadNPCs.push({ ...npc, name: f.name, homeX: f.x, homeZ: f.z, busyTimer: 0 });
   });
 
-  // സാറന്മാർക്ക് എല്ലാം സ്മൂത്ത് ലോ-പോളി (FBX ഒഴിവാക്കി)
-  rafeekSirNPC = attachFBXCharacter(scene, "sir", { label: "Rafeek Sirajudeen", isFaculty: true, skipFBX: true, shirtColor: 0x2c5282 });
+  rafeekSirNPC = attachFBXCharacter(scene, "sir", { label: "Rafeek Sirajudeen", isFaculty: true });
   rafeekSirNPC.root.position.set(-2.0, 0.3, -20.5);
   rafeekSirNPC.teaching = true;
 
   const patrolList = [
-    { name: "Bini B Tr", key: "madam", x1: -12, z1: -15.2, x2: 12, z2: -15.2, y: 4.4, speed: 2.6, range: 9.5, color: 0x9b2c5a },
-    { name: "Jayan P Vijayam", key: "sir", x1: -16, z1: -3, x2: 16, z2: -3, y: 0, speed: 2.3, range: 8.5, color: 0x3b6e8c },
-    { name: "Lijo", key: "sir", x1: 23, z1: -8, x2: 23, z2: 10, y: 0, speed: 2.2, range: 8.0, color: 0x4a5568 },
-    { name: "Namya", key: "madam", x1: -19, z1: -10, x2: -19, z2: 8, y: 0, speed: 2.1, range: 8.0, color: 0x2f855a },
-    { name: "Viswajith S", key: "sir", x1: -10, z1: 16, x2: 14, z2: 16, y: 0, speed: 2.5, range: 9.0, color: 0x744210 }
+    { name: "Bini B Tr", key: "madam", x1: -12, z1: -15.2, x2: 12, z2: -15.2, y: 4.4, speed: 2.6, range: 9.5 },
+    { name: "Jayan P Vijayam", key: "sir", x1: -16, z1: -3, x2: 16, z2: -3, y: 0, speed: 2.3, range: 8.5 },
+    { name: "Lijo", key: "sir", x1: 23, z1: -8, x2: 23, z2: 10, y: 0, speed: 2.2, range: 8.0 },
+    { name: "Namya", key: "madam", x1: -19, z1: -10, x2: -19, z2: 8, y: 0, speed: 2.1, range: 8.0 },
+    { name: "Viswajith S", key: "sir", x1: -10, z1: 16, x2: 14, z2: 16, y: 0, speed: 2.5, range: 9.0 }
   ];
   patrolList.forEach((p) => {
-    const npc = attachFBXCharacter(scene, p.key, { label: p.name, isFaculty: true, skipFBX: true, shirtColor: p.color });
+    const npc = attachFBXCharacter(scene, p.key, { label: p.name, isFaculty: true });
     npc.root.position.set(p.x1, p.y, p.z1);
     const cone = new THREE.Mesh(
       new THREE.RingGeometry(0.4, p.range, 20, 1, -Math.PI / 6, Math.PI / 3),
@@ -526,7 +448,7 @@ function initCharactersAndNPCs(scene) {
   });
 
   CAST.forEach(([name, , color], i) => {
-    const npc = attachFBXCharacter(scene, "student", { label: name, isFaculty: false, shirtColor: color, skipFBX: true });
+    const npc = attachFBXCharacter(scene, "student", { label: name, isFaculty: false, shirtColor: color });
     npc.root.position.set(-7 + i * 2.8, 0, -3);
     npc.root.visible = false;
     cast[name] = npc;

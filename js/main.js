@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.3.0 (FBX Characters & Animations Integrated)
+ * KLM Esports | Version 2.3.6 (FBX Characters & Jump/Crouch Animations Integrated)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -581,8 +581,10 @@ function animate(now) {
     playerChar.root.rotation.y = playerState.yaw;
 
     if (playerChar.setAnimState) {
-      if (inputMag <= 0.08) playerChar.setAnimState("idle");
-      else if (speedBoostTimer > 0 && !playerState.isCrouching) playerChar.setAnimState("run");
+      if (!playerState.isGrounded) playerChar.setAnimState("jump");
+      else if (inputMag <= 0.08) playerChar.setAnimState(playerState.isCrouching ? "crouchIdle" : "idle");
+      else if (playerState.isCrouching) playerChar.setAnimState("crouchWalk");
+      else if (speedBoostTimer > 0) playerChar.setAnimState("run");
       else playerChar.setAnimState("walk");
     }
 
