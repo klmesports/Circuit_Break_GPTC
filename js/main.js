@@ -227,6 +227,8 @@ function startMission() {
   if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, CHAPTERS[0]);
   setChapter(0);
   gameRunning = true;
+  if ($("hud-layer")) $("hud-layer").classList.remove("hidden");
+  if ($("hud-timer")) $("hud-timer").textContent = formatTime(0);
   if (typeof touchModeState !== "undefined" && touchModeState === "AUTO") touchModeState = "ON";
   updateTouchVisibility();
   showDialogue(getDisplayName(), "ഓറഞ്ച് പോർട്ടിക്കോയ്ക്ക് അടുത്ത് അബിനും ബിബിൻ രാജും കാത്തുനിൽക്കുന്നുണ്ട്, വേഗം ചെല്ലാം!");
@@ -526,7 +528,8 @@ function animate(now) {
     camera.lookAt(0, 0.7, 4);
   } else if (gameRunning) {
     elapsedSec += dt;
-    if (frameCount % 4 === 0) $("hud-timer").textContent = formatTime(elapsedSec);
+    const timerEl = $("hud-timer");
+    if (timerEl && frameCount % 2 === 0) timerEl.textContent = formatTime(elapsedSec);
     if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) $("chip-chaya").classList.remove("active"); }
     if (cctvDisabledTimer > 0) { cctvDisabledTimer -= dt; if (cctvDisabledTimer <= 0) { $("chip-cctv").textContent = "CCTV സജീവം"; $("chip-cctv").classList.remove("active"); } }
 
