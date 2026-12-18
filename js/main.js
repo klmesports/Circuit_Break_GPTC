@@ -490,9 +490,12 @@ function animate(now) {
   for (let i = 0; i < animatedDoors.length; i++) {
     const d = animatedDoors[i];
     d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * Math.min(1, dt * 5.5);
-    if (d.open && Math.abs(d.hinge.rotation.y) > 0.65) {
+    if (Math.abs(d.hinge.rotation.y) > 0.65) {
+      // Once swung clear, only the hinge-side stile remains collidable.
       d.collider.minX = d.x - d.width / 2 - 0.04; d.collider.maxX = d.x - d.width / 2 + 0.08;
       d.collider.minZ = d.z - 0.10; d.collider.maxZ = d.z + 0.10;
+    } else {
+      Object.assign(d.collider, d.closedCollider);
     }
   }
   for (let i = 0; i < windowObjects.length; i++) {
@@ -543,6 +546,7 @@ function animate(now) {
     const sinY = Math.sin(playerState.camYaw), cosY = Math.cos(playerState.camYaw);
     playerState.vx = (-sinY * mf + cosY * mr) * speed;
     playerState.vz = (-cosY * mf - sinY * mr) * speed;
+    if (playerState.isGrounded && inputMag <= 0.08) { playerState.vx = 0; playerState.vz = 0; }
 
     const next = resolveHorizontalCollisions(playerState.x + playerState.vx * dt, playerState.z + playerState.vz * dt, playerState.y);
     playerState.x = next.x; playerState.z = next.z;
