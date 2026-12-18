@@ -921,14 +921,21 @@ function buildCampusWorld(scene) {
   });
   scene.add(instPillars);
 
-  // Staircase landing door & side piers (climbable staircase stays completely unobstructed)
-  createMesh(scene, new THREE.BoxGeometry(0.42, 4.15, 0.42), archMat.wall, 17.55, 2.35, -14.2, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(0.42, 4.15, 0.42), archMat.wall, 21.25, 2.35, -14.2, true, true, true);
-  createMesh(scene, new THREE.BoxGeometry(2.35, 1.25, 0.42), archMat.wall, 19.4, 3.55, -14.2, true, true, true);
-  addDoor(scene, {
+  // Staircase landing door & flush side-gap fillers (walkable under-stair pass-through enabled)
+  createMesh(scene, new THREE.BoxGeometry(1.18, 3.95, 0.42), archMat.wall, 18.02, 2.275, -14.2, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(1.18, 3.95, 0.42), archMat.wall, 20.78, 2.275, -14.2, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(2.35, 1.32, 0.42), archMat.wall, 19.4, 3.59, -14.2, true, true, true);
+  const stairDoor = addDoor(scene, {
     x: 19.4, y: 1.58, z: -14.2, width: 1.55, height: 2.55,
     label: "Stair landing door", openAngle: -1.30, doorMat: archMat.wood
   });
+  stairDoor.open = true;
+  stairDoor.target = stairDoor.openAngle;
+  stairDoor.hinge.rotation.y = stairDoor.openAngle;
+  stairDoor.collider.minX = stairDoor.x - stairDoor.width / 2 - 0.04;
+  stairDoor.collider.maxX = stairDoor.x - stairDoor.width / 2 + 0.08;
+  stairDoor.collider.minZ = stairDoor.z - 0.10;
+  stairDoor.collider.maxZ = stairDoor.z + 0.10;
 
   // Staircase + Landing + Handrails
   const stepCount = 16;

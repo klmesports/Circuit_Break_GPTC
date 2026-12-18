@@ -57,6 +57,7 @@ function getFloorHeightAt(x, z, currentY) {
 
 function getCeilingHeightAt(x, z, playerY) {
   if (playerY < 3.5) {
+    if (x >= 17.5 && x <= 21.3 && z >= -21.5 && z <= -13.5) return 99;
     if (x >= -29.5 && x <= 29.5 && z >= -24.5 && z <= -13.5) return 3.95;
     if (x >= -5.5 && x <= 5.5 && z >= -14.5 && z <= -6.2) return 4.05;
     if (x >= -30.5 && x <= -20.8 && z >= -14.5 && z <= 24.5) return 4.15;
