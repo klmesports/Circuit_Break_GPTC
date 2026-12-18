@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - FBX 3D Characters, NPCs & Animation Mixer
- * KLM Esports | Version 2.3.2 (MatrixWorld Fix + Root Motion Strip + Visible Fallback)
+ * KLM Esports | Version 2.3.3 (mixamorig2 -> mixamorig Fix + MatrixWorld + Root Motion Strip)
  */
 
 let playerChar = null;
@@ -44,15 +44,21 @@ function createNameSprite(text, bgColor = "rgba(23,18,12,0.9)", textColor = "#ff
   return sprite;
 }
 
-function stripRootPositionTracks(clip) {
+function normalizeMixamoClip(clip) {
   if (!clip || !Array.isArray(clip.tracks)) return clip;
-  const filtered = clip.tracks.filter((tr) => !/\.position$/i.test(tr.name));
-  return filtered.length > 0 ? new THREE.AnimationClip(clip.name, clip.duration, filtered) : clip;
+  const tracks = clip.tracks
+    .filter((tr) => !/\.position$/i.test(tr.name))
+    .map((tr) => {
+      const fixed = tr.clone();
+      fixed.name = fixed.name.replace(/mixamorig\d+:/g, "mixamorig:");
+      return fixed;
+    });
+  return tracks.length > 0 ? new THREE.AnimationClip(clip.name, clip.duration, tracks) : clip;
 }
 
 function loadFBXFile(loader, url) {
   return new Promise((resolve) => {
-    const bustUrl = url + (url.includes("?") ? "&" : "?") + "v=232";
+    const bustUrl = url + (url.includes("?") ? "&" : "?") + "v=233";
     loader.load(
       bustUrl,
       (obj) => {
@@ -134,9 +140,9 @@ async function preloadFBXAssets() {
   FBX_ASSETS.models.sir = sir || student;
   FBX_ASSETS.models.madam = madam || student;
 
-  if (idle && idle.animations && idle.animations[0]) FBX_ASSETS.anims.idle = stripRootPositionTracks(idle.animations[0]);
-  if (walk && walk.animations && walk.animations[0]) FBX_ASSETS.anims.walk = stripRootPositionTracks(walk.animations[0]);
-  if (run && run.animations && run.animations[0]) FBX_ASSETS.anims.run = stripRootPositionTracks(run.animations[0]);
+  if (idle && idle.animations && idle.animations[0]) FBX_ASSETS.anims.idle = normalizeMixamoClip(idle.animations[0]);
+  if (walk && walk.animations && walk.animations[0]) FBX_ASSETS.anims.walk = normalizeMixamoClip(walk.animations[0]);
+  if (run && run.animations && run.animations[0]) FBX_ASSETS.anims.run = normalizeMixamoClip(run.animations[0]);
 
   FBX_ASSETS.loaded = true;
   return FBX_ASSETS;
@@ -197,8 +203,11 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
       ["idle", "walk", "run"].forEach((k) => {
         if (FBX_ASSETS.anims[k]) {
           const act = mixer.clipAction(FBX_ASSETS.anims[k]);
-          act.play();
+          act.enabled = true;
+          act.paused = false;
+          act.setEffectiveTimeScale(1);
           act.setEffectiveWeight(k === "idle" ? 1 : 0);
+          act.play();
           actions[k] = act;
         }
       });
@@ -230,6 +239,9 @@ function attachFBXCharacter(scene, modelKey, options = {}) {
       const nextAct = this.actions[state];
       const prevAct = this.actions[this.activeState];
       if (prevAct) prevAct.crossFadeTo(nextAct, 0.2, false);
+      nextAct.enabled = true;
+      nextAct.paused = false;
+      nextAct.setEffectiveTimeScale(1);
       nextAct.setEffectiveWeight(1).play();
       this.activeState = state;
     },
