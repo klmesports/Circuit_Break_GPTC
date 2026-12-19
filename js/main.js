@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.3.40 (Added one-time Water Tank hint)
+ * KLM Esports | Version 2.3.41 (Fixed Settings modal z-index & touch responsiveness)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -286,6 +286,7 @@ function triggerInteraction() {
 
 function openQuizModal() {
   gameRunning = false;
+  updateTouchVisibility();
   const container = $("quiz-options-container");
   container.innerHTML = "";
   const isS1 = season === 1;
@@ -301,13 +302,16 @@ function openQuizModal() {
     b.onclick = () => {
       $("mentor-modal").classList.add("hidden");
       gameRunning = true;
+      updateTouchVisibility();
       elapsedSec = o.ok ? Math.max(0, elapsedSec - 10) : elapsedSec + 5;
       o.ok ? sfx.playWin() : sfx.playAlert();
       setChapter(currentChapterIdx + 1);
     };
     container.appendChild(b);
   });
-  $("mentor-modal").classList.remove("hidden");
+  const mm = $("mentor-modal");
+  mm.style.zIndex = "2000";
+  mm.classList.remove("hidden");
 }
 
 function finishSpeedrun() {
@@ -343,7 +347,9 @@ function showBoard() {
     d.textContent = `${i + 1}. ${r.n} ${"★".repeat(r.t.length)} — ${r.t.length ? formatTime(totalTime(r.t)) : "--"}`;
     list.appendChild(d);
   });
-  $("board-screen").classList.remove("hidden");
+  const bs = $("board-screen");
+  bs.style.zIndex = "2000";
+  bs.classList.remove("hidden");
 }
 
 const radarCanvas = $("radar-canvas");
@@ -426,36 +432,69 @@ async function switchTab(tab) {
     $("storage-quota").textContent = info.quotaText;
   }
 }
-function openMenu(tab = "settings") { wasRunningBeforeSettings = gameRunning; gameRunning = false; switchTab(tab); $("graphics-modal").classList.remove("hidden"); }
-function closeMenu() { $("graphics-modal").classList.add("hidden"); applyGraphicsSettings(); if (wasRunningBeforeSettings) gameRunning = true; }
 
-$("tab-btn-settings").onclick = () => switchTab("settings");
-$("tab-btn-graphics").onclick = () => switchTab("graphics");
-$("tab-btn-storage").onclick = () => switchTab("storage");
-$("btn-open-settings").onclick = () => openMenu("settings");
-$("btn-open-graphics").onclick = () => openMenu("graphics");
-$("btn-lobby-settings").onclick = () => openMenu("settings");
-$("btn-lobby-graphics").onclick = () => openMenu("graphics");
-$("btn-close-graphics").onclick = closeMenu;
-$("btn-lobby-start").onclick = startMission;
-$("btn-play-again").onclick = startMission;
-$("btn-next-season").onclick = () => { chooseSeason(season + 1); startMission(); };
-$("season-row").querySelectorAll("button").forEach((b, i) => b.onclick = () => chooseSeason(i + 1));
-document.querySelectorAll(".board-open").forEach((b) => b.onclick = showBoard);
-$("board-close").onclick = () => $("board-screen").classList.add("hidden");
-$("btn-delete-resources").onclick = async () => { await CacheManager.deleteAllResources(); switchTab("storage"); };
-$("btn-reinstall-resources").onclick = () => CacheManager.reinstallResources();
-$("btn-voice-toggle").onclick = () => { voiceEnabled = true; $("btn-voice-toggle").classList.add("selected"); $("btn-voice-off").classList.remove("selected"); };
-$("btn-voice-off").onclick = () => { voiceEnabled = false; $("btn-voice-off").classList.add("selected"); $("btn-voice-toggle").classList.remove("selected"); };
-document.querySelectorAll("#gfx-quality-row .seg-btn").forEach((b) => b.onclick = () => { gfxSettings.quality = b.dataset.val; applyGraphicsSettings(); });
-document.querySelectorAll("#fps-limit-row .seg-btn").forEach((b) => b.onclick = () => { gfxSettings.fps = Number(b.dataset.val); applyGraphicsSettings(); });
-document.querySelectorAll("#shadows-row .seg-btn").forEach((b) => b.onclick = () => { gfxSettings.shadows = b.dataset.val; applyGraphicsSettings(); });
-document.querySelectorAll("#touch-mode-row .seg-btn").forEach((b) => b.onclick = () => { touchModeState = b.dataset.touch; updateTouchVisibility(); });
-document.querySelectorAll("#cam-mode-row .seg-btn").forEach((b) => b.onclick = () => {
+function openMenu(tab = "settings") {
+  wasRunningBeforeSettings = gameRunning;
+  gameRunning = false;
+  // Hide touch controls while menu is open so they never block taps
+  updateTouchVisibility();
+  switchTab(tab);
+  const gm = $("graphics-modal");
+  gm.style.zIndex = "2000";
+  gm.classList.remove("hidden");
+}
+
+function closeMenu() {
+  $("graphics-modal").classList.add("hidden");
+  applyGraphicsSettings();
+  if (wasRunningBeforeSettings) gameRunning = true;
+  updateTouchVisibility();
+}
+
+// Fast instant-tap helper for menu & settings buttons (prevents missed taps on mobile)
+function bindFastTap(el, handler) {
+  if (!el) return;
+  el.style.touchAction = "manipulation";
+  let lastTouch = 0;
+  el.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastTouch = Date.now();
+    handler.call(el, e);
+  }, { passive: false });
+  el.addEventListener("click", (e) => {
+    if (Date.now() - lastTouch < 400) return;
+    handler.call(el, e);
+  });
+}
+
+bindFastTap($("tab-btn-settings"), () => switchTab("settings"));
+bindFastTap($("tab-btn-graphics"), () => switchTab("graphics"));
+bindFastTap($("tab-btn-storage"), () => switchTab("storage"));
+bindFastTap($("btn-open-settings"), () => openMenu("settings"));
+bindFastTap($("btn-open-graphics"), () => openMenu("graphics"));
+bindFastTap($("btn-lobby-settings"), () => openMenu("settings"));
+bindFastTap($("btn-lobby-graphics"), () => openMenu("graphics"));
+bindFastTap($("btn-close-graphics"), closeMenu);
+bindFastTap($("btn-lobby-start"), startMission);
+bindFastTap($("btn-play-again"), startMission);
+bindFastTap($("btn-next-season"), () => { chooseSeason(season + 1); startMission(); });
+$("season-row").querySelectorAll("button").forEach((b, i) => bindFastTap(b, () => chooseSeason(i + 1)));
+document.querySelectorAll(".board-open").forEach((b) => bindFastTap(b, showBoard));
+bindFastTap($("board-close"), () => $("board-screen").classList.add("hidden"));
+bindFastTap($("btn-delete-resources"), async () => { await CacheManager.deleteAllResources(); switchTab("storage"); });
+bindFastTap($("btn-reinstall-resources"), () => CacheManager.reinstallResources());
+bindFastTap($("btn-voice-toggle"), () => { voiceEnabled = true; $("btn-voice-toggle").classList.add("selected"); $("btn-voice-off").classList.remove("selected"); });
+bindFastTap($("btn-voice-off"), () => { voiceEnabled = false; $("btn-voice-off").classList.add("selected"); $("btn-voice-toggle").classList.remove("selected"); });
+document.querySelectorAll("#gfx-quality-row .seg-btn").forEach((b) => bindFastTap(b, () => { gfxSettings.quality = b.dataset.val; applyGraphicsSettings(); }));
+document.querySelectorAll("#fps-limit-row .seg-btn").forEach((b) => bindFastTap(b, () => { gfxSettings.fps = Number(b.dataset.val); applyGraphicsSettings(); }));
+document.querySelectorAll("#shadows-row .seg-btn").forEach((b) => bindFastTap(b, () => { gfxSettings.shadows = b.dataset.val; applyGraphicsSettings(); }));
+document.querySelectorAll("#touch-mode-row .seg-btn").forEach((b) => bindFastTap(b, () => { touchModeState = b.dataset.touch; updateTouchVisibility(); }));
+document.querySelectorAll("#cam-mode-row .seg-btn").forEach((b) => bindFastTap(b, () => {
   playerState.firstPerson = b.dataset.cam === "1ST";
   document.querySelectorAll("#cam-mode-row .seg-btn").forEach((x) => x.classList.toggle("selected", x === b));
   if (playerChar) playerChar.root.visible = !playerState.firstPerson;
-});
+}));
 
 $("joystick-zone").addEventListener("touchstart", (e) => { e.preventDefault(); joyTouchId = e.changedTouches[0].identifier; }, { passive: false });
 $("joystick-zone").addEventListener("touchmove", (e) => {
@@ -533,7 +572,6 @@ function animate(now) {
     if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) $("chip-chaya").classList.remove("active"); }
     if (cctvDisabledTimer > 0) { cctvDisabledTimer -= dt; if (cctvDisabledTimer <= 0) { $("chip-cctv").textContent = "CCTV സജീവം"; $("chip-cctv").classList.remove("active"); } }
 
-    // One-time Water Tank proximity hint
     if (!waterTankHintShown && Math.hypot(playerState.x - (-36), playerState.z - (-28)) < 6.8) {
       waterTankHintShown = true;
       showDialogue("വാട്ടർ ടാങ്ക്", "റൗണ്ടഡ് സ്റ്റെപ്പുകളിലൂടെ വാട്ടർ ടാങ്കിന്റെ മുകളിൽ നടന്നു കയറി, അവിടുന്ന് ബിൽഡിങ്ങിന്റെ മേൽക്കൂരയിലേക്ക് ചാടി കടക്കാം!", 5200);
