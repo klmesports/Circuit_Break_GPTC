@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Anatomical NPCs & FBX/Human Player Controller
- * KLM Esports | Version 2.3.13 (Fixed NPC Ref + Walk/Arm Swing Fallback)
+ * KLM Esports | Version 2.3.38 (Fixed walkers array guard in syncSeasonCastPositions)
  */
 
 let playerChar = null;
@@ -987,7 +987,7 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     return false;
   };
 
-  if (!window._seasonChapterTrail || window._seasonChapterTrail.season !== seasonNum) {
+  if (!window._seasonChapterTrail || window._seasonChapterTrail.season !== seasonNum || !Array.isArray(window._seasonChapterTrail.walkers)) {
     window._seasonChapterTrail = { season: seasonNum, entries: new Map(), walkers: [] };
   }
   const trail = window._seasonChapterTrail.entries;
@@ -1021,7 +1021,6 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
       ? Math.hypot(curPos.x - playerPos.x, curPos.z - playerPos.z)
       : Infinity;
 
-    // Remove any existing walk task for this NPC so there are never duplicate positions/tasks
     for (let i = walkers.length - 1; i >= 0; i--) {
       if (walkers[i].key === key) walkers.splice(i, 1);
     }
@@ -1029,12 +1028,10 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     npc.root.visible = true;
 
     if (!wasVisible || distToPlayer > 20.0) {
-      // Spawn directly at the new spot if outside 20m or not yet visible
       npc.root.position.set(spot.x, spot.y, spot.z);
       npc.root.rotation.y = spot.rotY;
       if (npc.setAnimState) npc.setAnimState("idle");
     } else {
-      // Walk smoothly to the new beacon spot when within 20m of the player
       walkers.push({
         key,
         npc,
@@ -1048,7 +1045,6 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     trail.set(key, spot);
   };
 
-  // Determine the single active speaker match so duplicate NPCs never appear
   let activeSquadName = null;
   let activeCastName = null;
   let activeSir = false;

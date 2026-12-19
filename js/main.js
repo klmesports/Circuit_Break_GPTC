@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.3.6 (FBX Characters & Jump/Crouch Animations Integrated)
+ * KLM Esports | Version 2.3.38 (Fixed walkers array bug in startMission)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -223,7 +223,7 @@ function startMission() {
     d.hinge.rotation.y = startOpen ? d.openAngle : 0;
   });
   facultyNPCs.forEach((f) => { f.speed = f.baseSpeed * (1 + (season - 1) * 0.08); f.distractedTimer = 0; });
-  window._seasonChapterTrail = { season: season, entries: new Map() };
+  window._seasonChapterTrail = { season: season, entries: new Map(), walkers: [] };
   if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, CHAPTERS[0]);
   setChapter(0);
   gameRunning = true;
@@ -507,7 +507,6 @@ function animate(now) {
     const d = animatedDoors[i];
     d.hinge.rotation.y += (d.target - d.hinge.rotation.y) * Math.min(1, dt * 5.5);
     if (Math.abs(d.hinge.rotation.y) > 0.65) {
-      // Once swung clear, only the hinge-side stile remains collidable.
       d.collider.minX = d.x - d.width / 2 - 0.04; d.collider.maxX = d.x - d.width / 2 + 0.08;
       d.collider.minZ = d.z - 0.10; d.collider.maxZ = d.z + 0.10;
     } else {
