@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - 3D World, Doors, Windows, Interiors & Foliage
- * KLM Esports | Version 2.0.3 (Restored full graphics, doors, labs, classrooms & foliage from game_2.html)
+ * KLM Esports | Version 2.3.40 (Sealed wing gaps, fixed door Y alignment, Box Water Tank + Spiral Steps)
  */
 
 const TextureCache = {};
@@ -391,7 +391,6 @@ function foliageMesh(scene, tex, w, h, count, place, shadows) {
 }
 
 function buildFoliage(scene, bark) {
-  // Shared alpha-tested atlases keep the richer foliage to a small number of draw calls.
   const cluster = canvasTex(256, (g) => {
     for (let i = 0; i < 150; i++) {
       const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 105;
@@ -413,7 +412,6 @@ function buildFoliage(scene, bark) {
   const all = trees.slice();
   for (let x = -62; x <= 62; x += 11) all.push([x + rnd(-3, 3), 52 + rnd(0, 6)], [x + rnd(-3, 3), -55 - rnd(0, 6)]);
 
-  // Layered tapered trunks and naturally splayed secondary limbs, all instanced.
   const limb = new THREE.CylinderGeometry(.18, .42, 1, 7, 1);
   limb.translate(0, .5, 0);
   const branchCount = all.length * 10;
@@ -422,7 +420,6 @@ function buildFoliage(scene, bark) {
   all.forEach(([x, z], ti) => {
     const height = ti < trees.length ? rnd(4.7, 6.1) : rnd(5.2, 7.2);
     o.position.set(x, 0, z); o.quaternion.identity(); o.scale.set(.72, height, .72); o.updateMatrix(); wood.setMatrixAt(k++, o.matrix);
-    // Bark ridges / buttress-like lower roots.
     for (let r = 0; r < 3; r++) {
       const a = r * Math.PI * 2 / 3 + ti * .71;
       o.position.set(x + Math.cos(a) * .27, .16, z + Math.sin(a) * .27);
@@ -450,7 +447,6 @@ function buildFoliage(scene, bark) {
   crown(trees, 210, 1.35, true);
   crown(all.slice(7), 64, 2.15, false);
 
-  // Grass sampling uses openGround() plus conservative clearances around paths/building footprint.
   const safeGrass = (x, z) => openGround(x, z) &&
     !(Math.abs(x) < 33 && z > -27 && z < -11) &&
     !(Math.abs(x) < 4.2 && z > -10 && z < 41) &&
@@ -483,12 +479,10 @@ function createElectronicsLab(scene) {
   addArchBox(scene, new THREE.BoxGeometry(8.8, 4.2, 0.25), archMat.wall, -25.6, 2.1, 24.0, true, true);
   addBoxCollider(-25.6, 2.1, 24.0, 8.8, 4.2, 0.25);
 
-  // Lab front enclosure wall (z=10.0): single doorway opening at x=-25.5 so entry is only via labEntranceDoor
   buildWallWithOpenings(scene, -30.0, -21.0, 0.3, 3.9, 10.0, 0.35, archMat.wall,
     [{ x: -25.5, w: 1.65, h: 2.72, sillH: 0 }], true);
-  labEntranceDoor = addDoor(scene, { x: -25.5, y: 1.65, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
+  labEntranceDoor = addDoor(scene, { x: -25.5, y: 1.625, z: 10.0, width: 1.55, height: 2.65, label: "Electronics Lab entrance", openAngle: -1.35 });
 
-  // Workbenches with Oscilloscopes
   for (let row = 0; row < 2; row++) {
     const bz = 13.6 + row * 4.8;
     addArchBox(scene, new THREE.BoxGeometry(7.2, 0.16, 1.15), archMat.desk, -25.6, 0.92, bz);
@@ -501,7 +495,6 @@ function createElectronicsLab(scene) {
     }
   }
 
-  // Whiteboard on Lab Back Wall
   addArchBox(scene, new THREE.BoxGeometry(2.6, 1.25, 0.08), archMat.switch, -25.5, 2.55, 23.82, false, false);
   addArchBox(scene, new THREE.BoxGeometry(2.45, 1.1, 0.035), new THREE.MeshStandardMaterial({ color: 0xf4f1e8 }), -25.5, 2.55, 23.76, false, false);
 
@@ -516,8 +509,9 @@ function createElectronicsLab(scene) {
 }
 
 function createClassroomFurniture(scene, x, z, y = 0, firstFloor = false) {
-  addDoor(scene, { x, y: y + 1.6, z: -16.1, width: 1.45, height: 2.55, label: firstFloor ? "1st Floor Classroom Front" : "Classroom Front Door" });
-  addDoor(scene, { x, y: y + 1.6, z: -24.0, width: 1.45, height: 2.55, label: firstFloor ? "1st Floor Classroom Rear" : "Classroom Rear Door" });
+  // FIXED: Doors sit flush on floor y (y + height/2 = y + 1.275 instead of y + 1.6)
+  addDoor(scene, { x, y: y + 1.275, z: -16.1, width: 1.5, height: 2.55, label: firstFloor ? "1st Floor Classroom Front" : "Classroom Front Door" });
+  addDoor(scene, { x, y: y + 1.275, z: -24.0, width: 1.45, height: 2.55, label: firstFloor ? "1st Floor Classroom Rear" : "Classroom Rear Door" });
 
   const boardX = x < 0 ? -4.36 : 4.36;
   addArchBox(scene, new THREE.BoxGeometry(0.08, 1.4, 3.2), archMat.blackboard, boardX, y + 2.45, z, false, false);
@@ -574,8 +568,9 @@ function buildInteriorDetails(scene) {
   }
 
   for (const dx of [-16, 16]) {
-    addDoor(scene, { x: dx, y: 1.6, z: -24.0, width: 1.45, height: 2.55, label: "Corridor Rear Door" });
-    addDoor(scene, { x: dx, y: 5.7, z: -24.0, width: 1.45, height: 2.55, label: "Upper Rear Door" });
+    // FIXED: Flush on floor (0.3 + 1.275 = 1.575, and 4.4 + 1.275 = 5.675)
+    addDoor(scene, { x: dx, y: 1.575, z: -24.0, width: 1.45, height: 2.55, label: "Corridor Rear Door" });
+    addDoor(scene, { x: dx, y: 5.675, z: -24.0, width: 1.45, height: 2.55, label: "Upper Rear Door" });
   }
 }
 
@@ -593,7 +588,6 @@ function buildRainPuddlesAndHills(scene) {
   }
   puddleMesh.count = n; puddleMesh.visible = false; scene.add(puddleMesh);
 
-  // A small instanced pool of expanding concentric rings; updated only during rain.
   const ringGeo = new THREE.RingGeometry(.78, 1, 20);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xc5e4ef, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
   rainRippleMesh = new THREE.InstancedMesh(ringGeo, ringMat, 24); rainRippleMesh.frustumCulled = false;
@@ -601,8 +595,7 @@ function buildRainPuddlesAndHills(scene) {
   rainRippleMesh.userData.centres = Array.from({ length: 24 }, (_, i) => [Math.sin(i * 17.13) * 31, .09, Math.cos(i * 9.71) * 29]);
   rainRippleMesh.visible = false; scene.add(rainRippleMesh);
 
-  // Three nested, irregular terrain ribbons form distant Kerala-style mountain ridges.
-  const ridgeMat = [0x45634e, 0x385744, 0x29483e].map((c, i) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, flatShading: false, fog: true }));
+  const ridgeMat = [0x45634e, 0x385744, 0x29483e].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, flatShading: false, fog: true }));
   for (let layer = 0; layer < 3; layer++) {
     const segments = 180, radial = 10, inner = 112 + layer * 12, outer = inner + 24;
     const verts = [], indices = [];
@@ -640,6 +633,90 @@ function updateRainVisuals(active, time) {
   rainRippleMesh.instanceMatrix.needsUpdate = true;
 }
 
+function buildWaterTank(scene, matPillar, matOrange, matPlinth, matWall) {
+  const cx = -36, cz = -28;
+  // 4 concrete corner pillars
+  const pillarOffsets = [[-2.0, -2.0], [2.0, -2.0], [-2.0, 2.0], [2.0, 2.0]];
+  pillarOffsets.forEach(([ox, oz]) => {
+    createMesh(scene, new THREE.BoxGeometry(0.65, 7.6, 0.65), matPillar, cx + ox, 3.8, cz + oz, true, true, true);
+  });
+  // Mid tie beams
+  createMesh(scene, new THREE.BoxGeometry(4.6, 0.35, 0.35), matPillar, cx, 3.8, cz - 2.0, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(4.6, 0.35, 0.35), matPillar, cx, 3.8, cz + 2.0, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(0.35, 0.35, 4.6), matPillar, cx - 2.0, 3.8, cz, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(0.35, 0.35, 4.6), matPillar, cx + 2.0, 3.8, cz, false, true, false);
+
+  // Support deck slab under the tank box (y = 7.6)
+  createMesh(scene, new THREE.BoxGeometry(5.6, 0.35, 5.6), matPlinth, cx, 7.425, cz, true, true, false);
+
+  // Open Box Water Tank Walls (outer 5.2m x 5.2m, inner water 3.9m x 3.9m, top rim y = 9.45)
+  const wallH = 1.85, wallY = 7.6 + wallH / 2, thick = 0.65;
+  createMesh(scene, new THREE.BoxGeometry(5.2, wallH, thick), matWall, cx, wallY, cz - 2.275, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(5.2, wallH, thick), matWall, cx, wallY, cz + 2.275, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(thick, wallH, 3.9), matWall, cx - 2.275, wallY, cz, true, true, true);
+  createMesh(scene, new THREE.BoxGeometry(thick, wallH, 3.9), matWall, cx + 2.275, wallY, cz, true, true, true);
+
+  // Orange trim rim cap around the top edge (walkable ledge)
+  createMesh(scene, new THREE.BoxGeometry(5.36, 0.14, 0.78), matOrange, cx, 9.45, cz - 2.275, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(5.36, 0.14, 0.78), matOrange, cx, 9.45, cz + 2.275, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(0.78, 0.14, 3.96), matOrange, cx - 2.275, 9.45, cz, false, true, false);
+  createMesh(scene, new THREE.BoxGeometry(0.78, 0.14, 3.96), matOrange, cx + 2.275, 9.45, cz, false, true, false);
+
+  // Water surface inside the box tank (y = 8.45)
+  const waterMat = new THREE.MeshPhongMaterial({
+    color: 0x1a90d9,
+    emissive: 0x062d48,
+    specular: 0xcceeff,
+    shininess: 95,
+    transparent: true,
+    opacity: 0.78
+  });
+  const waterMesh = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.18, 3.85), waterMat);
+  waterMesh.position.set(cx, 8.36, cz);
+  scene.add(waterMesh);
+
+  // Rounded Spiral Staircase wrapping around the tower (1.5 turns, 36 steps from y=0 to y=7.6)
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0xbcb3a3, roughness: 0.8 });
+  const railMat = new THREE.MeshLambertMaterial({ color: 0x303942 });
+  const totalSteps = 36;
+  for (let i = 0; i < totalSteps; i++) {
+    const t = i / (totalSteps - 1);
+    const angle = t * Math.PI * 3.0; // 1.5 turns starting at east side (angle 0)
+    const r = 3.25;
+    const sx = cx + Math.cos(angle) * r;
+    const sz = cz + Math.sin(angle) * r;
+    const sy = t * 7.6;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.18, 0.72), stepMat);
+    step.position.set(sx, sy - 0.09, sz);
+    step.rotation.y = -angle;
+    step.receiveShadow = true;
+    scene.add(step);
+
+    // Outer handrail post every 3rd step
+    if (i % 3 === 0) {
+      const pr = 3.92;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), railMat);
+      post.position.set(cx + Math.cos(angle) * pr, sy + 0.45, cz + Math.sin(angle) * pr);
+      scene.add(post);
+    }
+  }
+
+  // Water Tank Label Sign
+  const signCanvas = document.createElement("canvas");
+  signCanvas.width = 256; signCanvas.height = 64;
+  const sCtx = signCanvas.getContext("2d");
+  sCtx.fillStyle = "#17120c"; sCtx.fillRect(0, 0, 256, 64);
+  sCtx.strokeStyle = "#e0a030"; sCtx.lineWidth = 4; sCtx.strokeRect(4, 4, 248, 56);
+  sCtx.fillStyle = "#ffd27a"; sCtx.font = "bold 24px sans-serif"; sCtx.textAlign = "center";
+  sCtx.fillText("വാട്ടർ ടാങ്ക്", 128, 40);
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.encoding = THREE.sRGBEncoding;
+  const tankSign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
+  tankSign.position.set(cx + 2.65, 8.6, cz);
+  tankSign.rotation.y = Math.PI / 2;
+  scene.add(tankSign);
+}
+
 function buildCampusWorld(scene) {
   buildAllTextures();
   const matLaterite = new THREE.MeshLambertMaterial({ map: TextureCache["laterite"] });
@@ -660,13 +737,11 @@ function buildCampusWorld(scene) {
     polygonOffsetUnits: -2
   });
 
-  // Ground
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), matLaterite);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Brick perimeter bays, evenly spaced piers and continuous stone coping.
   const perimeterRuns = [
     { axis:"x", start:-55, end:55, fixed:46 }, { axis:"x", start:-55, end:55, fixed:-48 },
     { axis:"z", start:-48, end:46, fixed:-55 }, { axis:"z", start:-48, end:46, fixed:55 }
@@ -678,8 +753,6 @@ function buildCampusWorld(scene) {
     const cap=horizontal?new THREE.BoxGeometry(span,.18,.66):new THREE.BoxGeometry(.66,.18,span);createMesh(scene,cap,matCoping,horizontal?(run.start+run.end)/2:run.fixed,3.02,horizontal?run.fixed:(run.start+run.end)/2,false,true,false);
   });
 
-  // Main U-Shaped Building
-  // Main U-building end walls (prevents exposed side gaps on ground & 1st floor)
   createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, -29.0, 2.25, -19.0, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, 29.0, 2.25, -19.0, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.45, 3.9, 10), matWall, -29.0, 6.35, -19.0, true, true, true);
@@ -711,7 +784,6 @@ function buildCampusWorld(scene) {
   buildWallWithOpenings(scene, -13, -4.2, 4.4, 3.9, -16.1, 0.24, matWall, [{ x: -8.5, w: 1.5, h: 2.6, sillH: 0 }], true);
   buildWallWithOpenings(scene, 4.2, 13, 4.4, 3.9, -16.1, 0.24, matWall, [{ x: 8.5, w: 1.5, h: 2.6, sillH: 0 }], true);
 
-  // First Floor Slab & Balconies
   createMesh(scene, new THREE.BoxGeometry(46.4, 0.36, 10), matFloor, -5.8, 4.22, -19, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(7.6, 0.36, 10), matFloor, 25.2, 4.22, -19, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(4.0, 0.36, 3.2), matFloor, 19.4, 4.22, -22.4, false, true, true);
@@ -720,14 +792,12 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(0.22, 1.05, 6.8), archMat.wall, 21.45, 4.95, -17.0, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 1.05, 6.8), archMat.wall, 17.35, 4.95, -17.0, true, true, true);
 
-  // Roof
   const northRoof = new THREE.Mesh(new THREE.BoxGeometry(60, 0.4, 12.6), matRoof);
   northRoof.position.set(0, 8.85, -19);
   northRoof.rotation.x = 0.12;
   northRoof.castShadow = true;
   scene.add(northRoof);
 
-  // Portico + College Sign
   createMesh(scene, new THREE.BoxGeometry(10, 0.34, 7.5), matFloor, 0, 0.18, -10.5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(10.4, 4.4, 7.8), matOrange, 0, 4.4, -10.5, true, true, true);
   const porticoRoof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 2.4, 4), matRoof);
@@ -743,24 +813,18 @@ function buildCampusWorld(scene) {
   signMesh.position.set(0, 5.2, -6.55);
   scene.add(signMesh);
 
-  // Front verandah balcony.
   createMesh(scene, new THREE.BoxGeometry(10, 0.38, 3.0), matFloor, -15, 4.2, -12.7, true, true, true);
   const balconyRailMat = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.62 });
   createMesh(scene, new THREE.BoxGeometry(10, 0.95, 0.22), balconyRailMat, -15, 4.85, -11.25, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -20, 4.85, -12.7, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 3.0), balconyRailMat, -10, 4.85, -12.7, true, true, true);
 
-  // Rear balcony end gates (closes gaps at x=±29.08)
   createMesh(scene, new THREE.BoxGeometry(0.24, 0.95, 2.6), balconyRailMat, -29.08, 4.875, -25.1, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.24, 0.95, 2.6), balconyRailMat, 29.08, 4.875, -25.1, true, true, true);
-  // Full-width rear first-floor landing, aligned with the rear classroom doors.
-  // The slab top is at y=4.40, matching the upper corridor floor exactly.
   createMesh(scene, new THREE.BoxGeometry(58.4, 0.36, 5.2), matFloor, 0, 4.22, -26.65, true, true, true);
-  // Continuous outer parapet with open circulation at the building-side door line.
   createMesh(scene, new THREE.BoxGeometry(58.4, 0.95, 0.22), balconyRailMat, 0, 4.875, -29.12, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 5.2), balconyRailMat, -29.08, 4.875, -26.65, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(0.22, 0.95, 5.2), balconyRailMat, 29.08, 4.875, -26.65, true, true, true);
-  // Short return/parapet sections at the wall ends prevent unsafe side falls.
   [-24, -16, -8, 0, 8, 16, 24].forEach((px) => {
     createMesh(scene, new THREE.BoxGeometry(0.18, 0.95, 0.18), balconyRailMat, px, 4.875, -29.12, true, true, true);
   });
@@ -768,59 +832,43 @@ function buildCampusWorld(scene) {
     createMesh(scene, new THREE.BoxGeometry(0.34, 4.0, 0.34), matPillar, bx, 2.0, -12.7, true, true, true);
   }
 
-  // West & East Wings
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, -30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 38), matFloor, -25.5, 0.16, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, -25.5, 4.5, 5, false, true, false);
-  // Stop the old east-wing divider at the rear edge of the canteen. The canteen's
-  // own west wall replaces the overlapping legacy segment, avoiding duplicate
-  // meshes/colliders along the interior walkway.
   createMesh(scene, new THREE.BoxGeometry(0.45, 4.2, 5.0), matWall, -21.2, 2.1, 21.5, true, true, true);
 
   createMesh(scene, new THREE.BoxGeometry(0.6, 4.4, 38), matWall, 30, 2.2, 5, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(9, 0.3, 25.5), matFloor, 25.5, 0.16, -1.25, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.5, 0.45, 38.5), matRoof, 25.5, 4.5, 5, false, true, false);
-  // Wide south-facing canteen entrance. The 6.5 m clear opening is centered on
-  // the Season 1 approach; jambs and lintel stop at the opening edges so neither
-  // their meshes nor their AABB colliders cross the walking lane.
-  // Keep only narrow front piers; the 6.5 m central aperture has no wall mesh
-  // or AABB collider, giving the player a direct, unobstructed courtyard entry.
 
-  // Complete side-wing walls with both side openings sealed cleanly.
-  [-1,1].forEach(side => {
-    const wx=side*21.0;
-    createMesh(scene,new THREE.BoxGeometry(.38,4.1,38.0),matWall,wx,2.35,5.0,true,true,true);
-    // Rear return leaves a centered access opening onto the new balcony.
-    createMesh(scene,new THREE.BoxGeometry(3.55,4.1,.38),matWall,side*23.725,2.35,24.0,true,true,true);
-    createMesh(scene,new THREE.BoxGeometry(3.55,4.1,.38),matWall,side*27.275,2.35,24.0,true,true,true);
-    createMesh(scene,new THREE.BoxGeometry(1.9,1.35,.38),matWall,side*25.5,3.725,24.0,true,true,true);
+  // FIXED: Sealed East & West wing rear walls at z=24.0 (removes the unwanted rear openings on both wings)
+  [-1, 1].forEach(side => {
+    const wx = side * 21.0;
+    createMesh(scene, new THREE.BoxGeometry(0.38, 4.4, 38.0), matWall, wx, 2.2, 5.0, true, true, true);
+    // Solid continuous rear wall with matching matWall texture (zero gaps)
+    createMesh(scene, new THREE.BoxGeometry(9.4, 4.4, 0.42), matWall, side * 25.5, 2.2, 24.0, true, true, true);
   });
 
-  // Walkable upper roof decks with low parapets and safe rear balcony access.
-  const wingRoofMat=new THREE.MeshStandardMaterial({color:0x9b4c2b,roughness:.88});
-  [-25.5,25.5].forEach(rx=>{
-    createMesh(scene,new THREE.BoxGeometry(9.0,.24,38.0),wingRoofMat,rx,4.76,5.0,false,true,true);
-    createMesh(scene,new THREE.BoxGeometry(9.25,.28,.42),matCoping,rx,5.02,-14.0,false,true,true);
-    createMesh(scene,new THREE.BoxGeometry(9.25,.28,.42),matCoping,rx,5.02,24.0,false,true,true);
-    [-30.0,-21.0].forEach(px=>createMesh(scene,new THREE.BoxGeometry(.28,.9,38.0),matWall,px,5.32,5.0,false,true,true));
-    createMesh(scene,new THREE.BoxGeometry(8.6,.22,2.8),matFloor,rx,4.88,25.35,false,true,true);
-    createMesh(scene,new THREE.BoxGeometry(8.6,.92,.18),matOrange,rx,5.43,26.65,true,true,true);
-    [-29.7,-21.3].forEach(px=>createMesh(scene,new THREE.BoxGeometry(.18,.92,2.8),matOrange,px,5.43,25.35,true,true,true));
+  const wingRoofMat = new THREE.MeshStandardMaterial({ color: 0x9b4c2b, roughness: .88 });
+  [-25.5, 25.5].forEach(rx => {
+    createMesh(scene, new THREE.BoxGeometry(9.0, .24, 38.0), wingRoofMat, rx, 4.76, 5.0, false, true, true);
+    createMesh(scene, new THREE.BoxGeometry(9.25, .28, .42), matCoping, rx, 5.02, -14.0, false, true, true);
+    createMesh(scene, new THREE.BoxGeometry(9.25, .28, .42), matCoping, rx, 5.02, 24.0, false, true, true);
+    [-30.0, -21.0].forEach(px => createMesh(scene, new THREE.BoxGeometry(.28, .9, 38.0), matWall, px, 5.32, 5.0, false, true, true));
+    createMesh(scene, new THREE.BoxGeometry(8.6, .22, 2.8), matFloor, rx, 4.88, 25.35, false, true, true);
+    createMesh(scene, new THREE.BoxGeometry(8.6, .92, .18), matOrange, rx, 5.43, 26.65, true, true, true);
+    [-29.7, -21.3].forEach(px => createMesh(scene, new THREE.BoxGeometry(.18, .92, 2.8), matOrange, px, 5.43, 25.35, true, true, true));
   });
 
-  // Season 1 canteen (cleanly rebuilt): open courtyard front, solid side & rear walls,
-  // zero stray colliders or overlapping slabs on the mission walkway.
   const canteenWall = new THREE.MeshStandardMaterial({ map: TextureCache["wall_cream"], color: 0xffffff, roughness: 0.9 });
   const canteenTrim = new THREE.MeshStandardMaterial({ color: 0xc65b2d, roughness: 0.72 });
   const canteenWood = new THREE.MeshStandardMaterial({ color: 0x80502e, roughness: 0.78 });
   const canteenMetal = new THREE.MeshStandardMaterial({ color: 0x48535a, roughness: 0.55, metalness: 0.35 });
   const canteenTile = new THREE.MeshStandardMaterial({ map: TextureCache["floor_tiles"], color: 0xffffff, roughness: 0.84 });
-  const cx = 25.5, cz = 14.0, cd = 10.0, ch = 3.55;
+  const cx = 25.5, ch = 3.55;
 
-  // Single continuous tiled interior floor (aligned to ground-floor plane y=0.30).
   createMesh(scene, new THREE.BoxGeometry(8.6, 0.12, 12.2), canteenTile, cx, 0.24, 12.2, false, true, false);
 
-  // Rear wall (z=18.5): service window + rear access door with clearance.
   buildWallWithOpenings(scene, 21.35, 29.85, 0.3, ch, 18.5, 0.30, canteenWall,
     [
       { x: 22.55, w: 1.65, h: 2.65, sillH: 0 },
@@ -831,13 +879,9 @@ function buildCampusWorld(scene) {
     label: "Canteen rear entrance", openAngle: -1.28, doorMat: archMat.wood
   });
 
-  // West wall (x=21.5): sealed along the rear portion, with a wide unobstructed
-  // side walkway opening (z=6..11) so the player can enter from the side too.
   createMesh(scene, new THREE.BoxGeometry(0.30, ch, 7.6), canteenWall, 21.5, ch / 2 + 0.3, 14.8, true, true, true);
-  // Overhead lintel above side entry opening (no collider blocking player).
   createMesh(scene, new THREE.BoxGeometry(0.30, 0.90, 5.2), canteenWall, 21.5, 3.42, 8.6, false, true, false);
 
-  // Front wall beneath the canteen signboard with a proper framed doorway opening & hinged door
   buildWallWithOpenings(scene, 21.2, 29.8, 0.3, 3.35, 6.0, 0.36, canteenWall,
     [{ x: 25.5, w: 1.75, h: 2.6, sillH: 0 }], true);
   const canteenFrontDoor = addDoor(scene, {
@@ -852,19 +896,16 @@ function buildCampusWorld(scene) {
   canteenFrontDoor.collider.minZ = canteenFrontDoor.z - 0.10;
   canteenFrontDoor.collider.maxZ = canteenFrontDoor.z + 0.10;
 
-  // Serving counter tucked against the rear service window.
   createMesh(scene, new THREE.BoxGeometry(5.5, 0.16, 0.72), canteenWood, 25.65, 1.16, 16.75, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(5.5, 0.95, 0.14), canteenTrim, 25.65, 0.62, 16.42, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(3.85, 0.10, 0.12), canteenWood, 25.55, 2.0, 18.28, false, true, false);
 
-  // Front canopy and fascia (overhead, zero collision).
   createMesh(scene, new THREE.BoxGeometry(9.2, 0.22, 1.85), canteenTrim, 25.5, 3.92, 5.45, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(8.6, 0.58, 0.18), canteenTrim, 25.5, 3.30, 5.70, false, true, false);
   [-3.85, 3.85].forEach(dx => {
     createMesh(scene, new THREE.BoxGeometry(0.20, 3.6, 0.20), matPillar, cx + dx, 2.1, 5.75, true, true, true);
   });
 
-  // Canteen signboard facing the courtyard approach.
   const canteenSignCanvas = document.createElement("canvas");
   canteenSignCanvas.width = 512; canteenSignCanvas.height = 128;
   const signCtx = canteenSignCanvas.getContext("2d");
@@ -880,7 +921,6 @@ function buildCampusWorld(scene) {
   canteenSign.rotation.y = Math.PI;
   scene.add(canteenSign);
 
-  // Seating grouped along the east wall, clear of the entry-to-mission path.
   const addCanteenTable = (x, z) => {
     createMesh(scene, new THREE.BoxGeometry(1.45, 0.12, 0.78), canteenWood, x, 0.88, z, true, true, true);
     [-0.55, 0.55].forEach(dx => [-0.25, 0.25].forEach(dz =>
@@ -901,7 +941,6 @@ function buildCampusWorld(scene) {
   createMesh(scene, new THREE.BoxGeometry(1.05, 0.78, 0.07), canteenWood, 28.55, 2.55, 18.30, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(0.78, 0.08, 0.28), canteenWood, 22.55, 1.55, 17.55, false, true, false);
 
-  // Instanced Colonnade Pillars + Base/Top Caps
   const pillarPositions = [
     [-26, -14.3], [-18, -14.3], [-10, -14.3], [-4.6, -6.8], [4.6, -6.8],
     [10, -14.3], [16.5, -14.3], [26, -14.3],
@@ -921,12 +960,11 @@ function buildCampusWorld(scene) {
   });
   scene.add(instPillars);
 
-  // Staircase landing door & flush side-gap fillers (walkable under-stair pass-through enabled)
   createMesh(scene, new THREE.BoxGeometry(1.18, 3.95, 0.42), archMat.wall, 18.02, 2.275, -14.2, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(1.18, 3.95, 0.42), archMat.wall, 20.78, 2.275, -14.2, true, true, true);
   createMesh(scene, new THREE.BoxGeometry(2.35, 1.32, 0.42), archMat.wall, 19.4, 3.59, -14.2, true, true, true);
   const stairDoor = addDoor(scene, {
-    x: 19.4, y: 1.58, z: -14.2, width: 1.55, height: 2.55,
+    x: 19.4, y: 1.575, z: -14.2, width: 1.55, height: 2.55,
     label: "Stair landing door", openAngle: -1.30, doorMat: archMat.wood
   });
   stairDoor.open = true;
@@ -937,7 +975,6 @@ function buildCampusWorld(scene) {
   stairDoor.collider.minZ = stairDoor.z - 0.10;
   stairDoor.collider.maxZ = stairDoor.z + 0.10;
 
-  // Staircase + Landing + Handrails
   const stepCount = 16;
   for (let s = 0; s < stepCount; s++) {
     const progress = (s + 1) / stepCount;
@@ -962,7 +999,6 @@ function buildCampusWorld(scene) {
   addBoxCollider(17.55, 2.8, -17.2, 0.25, 5.6, 7.4);
   addBoxCollider(21.25, 2.8, -17.2, 0.25, 5.6, 7.4);
 
-  // Ceiling Fans
   [[-6, 3.9, -15.5], [6, 3.9, -15.5], [-25.5, 4.1, 17]].forEach((fc) => {
     const fanGroup = new THREE.Group();
     fanGroup.position.set(fc[0], fc[1], fc[2]);
@@ -972,7 +1008,6 @@ function buildCampusWorld(scene) {
     ceilingFans.push(fanGroup);
   });
 
-  // Blackboards
   const bbMat = new THREE.MeshBasicMaterial({ map: TextureCache["blackboard"], polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const bb1 = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.7), bbMat);
   bb1.position.set(0, 2.2, -23.72);
@@ -981,13 +1016,9 @@ function buildCampusWorld(scene) {
   bb2.position.set(0, 6.4, -23.72);
   scene.add(bb2);
 
-  // Water tank structure (the canteen is built as a complete structure above).
-  createMesh(scene, new THREE.BoxGeometry(3.2, 7.5, 3.2), matPillar, -36, 3.75, -28, false, true, true);
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 2.6, 16), matOrange);
-  tank.position.set(-36, 8.8, -28);
-  scene.add(tank);
+  // Build Upgraded Open Box Water Tank with Spiral Steps & Water Interior
+  buildWaterTank(scene, matPillar, matOrange, matPlinth, matWall);
 
-  // Plinths & Walkways
   createMesh(scene, new THREE.BoxGeometry(58.4, 0.24, 10.4), matPlinth, 0, 0.10, -19, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.4, 0.24, 38.4), matPlinth, -25.5, 0.10, 5, false, true, false);
   createMesh(scene, new THREE.BoxGeometry(9.4, 0.24, 38.4), matPlinth, 25.5, 0.10, 5, false, true, false);
@@ -997,7 +1028,6 @@ function buildCampusWorld(scene) {
   const crossWalkway = new THREE.Mesh(new THREE.PlaneGeometry(44, 3.4), matPath);
   crossWalkway.rotation.x = -Math.PI / 2; crossWalkway.position.set(0, 0.065, 8); crossWalkway.receiveShadow = true; scene.add(crossWalkway);
 
-  // Window Sunshades
   [-20, 0, 22].forEach((wx) => {
     createMesh(scene, new THREE.BoxGeometry(2.6, 0.14, 0.55), matOrange, wx, 3.35, -24.45, true, true, false);
     createMesh(scene, new THREE.BoxGeometry(2.6, 0.14, 0.55), matOrange, wx, 7.45, -24.45, true, true, false);

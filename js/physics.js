@@ -1,6 +1,6 @@
 /**
- * CIRCUIT BREAK: GPTC PUNALUR - Collision, Staircase & Camera Physics
- * KLM Esports | Version 2.0.0
+ * CIRCUIT BREAK: GPTC PUNALUR - Collision, Staircase, Water Tank & Roof Physics
+ * KLM Esports | Version 2.3.40
  */
 
 const colliders = [];
@@ -30,7 +30,63 @@ function resolveHorizontalCollisions(nx, nz, py) {
   return { x: finalX, z: finalZ };
 }
 
+function getWaterTankFloorY(x, z, currentY) {
+  // Water tank center: (-36, -28)
+  const cx = -36, cz = -28;
+  const dx = x - cx, dz = z - cz;
+  const dist = Math.hypot(dx, dz);
+
+  // 1. Spiral / rounded staircase around the tank tower (from y=0 up to y=7.6)
+  // Radius between 2.25 and 4.35
+  if (dist >= 2.25 && dist <= 4.35) {
+    let angle = Math.atan2(dz, dx); // -PI to PI
+    if (angle < 0) angle += Math.PI * 2; // 0 to 2*PI
+    // Ramp starts at angle 0 (east side, facing building) and spirals counter-clockwise 1.5 turns (3*PI)
+    // We check both the first turn (0..2PI) and the upper overlapping turn (2PI..3PI)
+    const turns = [angle, angle + Math.PI * 2];
+    for (let i = 0; i < turns.length; i++) {
+      const a = turns[i];
+      if (a <= Math.PI * 3.05) {
+        const progress = Math.max(0, Math.min(1, a / (Math.PI * 3)));
+        const stepH = progress * 7.6;
+        if (currentY >= stepH - 0.95 && currentY <= stepH + 1.25) {
+          return stepH;
+        }
+      }
+    }
+  }
+
+  // 2. Top of the Open Box Water Tank (outer box: 5.0m x 5.0m, centered at -36, -28)
+  // Outer rim ledge top is at y = 9.45; inner water surface is at y = 8.45
+  if (Math.abs(dx) <= 2.75 && Math.abs(dz) <= 2.75) {
+    const inWaterInterior = Math.abs(dx) < 1.85 && Math.abs(dz) < 1.85;
+    if (!inWaterInterior && currentY >= 8.35) {
+      return 9.45; // Stand on the outer rim ledge
+    }
+    if (inWaterInterior && currentY >= 7.2) {
+      return 8.45; // Float/stand on the water surface inside the tank so player can jump back out
+    }
+  }
+
+  // 3. Tank support deck / platform under the box (y = 7.6)
+  if (Math.abs(dx) <= 3.1 && Math.abs(dz) <= 3.1 && currentY >= 6.8 && currentY < 8.4) {
+    return 7.6;
+  }
+
+  return -1;
+}
+
 function getFloorHeightAt(x, z, currentY) {
+  // Check Water Tank (spiral stairs, rim, water surface) first
+  const wtY = getWaterTankFloorY(x, z, currentY);
+  if (wtY >= 0) return wtY;
+
+  // Main North Building Roof (sloped terracotta roof centered at x=0, y=8.85, z=-19, size 60 x 12.6, rotX=0.12)
+  if (x >= -30.2 && x <= 30.2 && z >= -25.4 && z <= -12.6 && currentY >= 7.2) {
+    const roofY = 9.05 - (z - (-19)) * Math.tan(0.12);
+    if (currentY >= roofY - 1.15) return roofY;
+  }
+
   // Stair run and upper corridor.
   if (x >= 17.65 && x <= 21.15 && z <= -13.2 && z >= -21.4) {
     const progress = Math.max(0, Math.min(1, (-13.6 - z) / 7.2));
@@ -43,10 +99,10 @@ function getFloorHeightAt(x, z, currentY) {
   const inRectBalcony = x >= -20.2 && x <= -9.8 && z >= -14.3 && z <= -11.1;
   if ((inMainUpper || inRectBalcony || inRearLanding) && currentY >= 3.75) return 4.4;
 
-  // Roof decks on the two side wings. Slight tolerance keeps a landing stable at seams.
-  const inWestRoof = x >= -30.35 && x <= -20.75 && z >= -14.3 && z <= 27.1;
-  const inEastRoof = x >= 20.75 && x <= 30.35 && z >= -14.3 && z <= 27.1;
-  if ((inWestRoof || inEastRoof) && currentY >= 3.65) return (z > 24.0 ? 4.99 : 4.88);
+  // Roof decks on the two side wings. Generous tolerance prevents slipping off edges.
+  const inWestRoof = x >= -30.5 && x <= -20.6 && z >= -14.5 && z <= 27.2;
+  const inEastRoof = x >= 20.6 && x <= 30.5 && z >= -14.5 && z <= 27.2;
+  if ((inWestRoof || inEastRoof) && currentY >= 3.55) return (z > 24.0 ? 4.99 : 4.88);
 
   // Main ground-floor slab and side-wing ground floors.
   if ((x >= -29.0 && x <= 29.0 && z >= -24.0 && z <= -14.0) ||
@@ -62,7 +118,7 @@ function getCeilingHeightAt(x, z, playerY) {
     if (x >= -5.5 && x <= 5.5 && z >= -14.5 && z <= -6.2) return 4.05;
     if (x >= -30.5 && x <= -20.8 && z >= -14.5 && z <= 24.5) return 4.15;
     if (x >= 20.8 && x <= 30.5 && z >= -14.5 && z <= 24.5) return 4.15;
-  } else {
+  } else if (playerY < 7.5) {
     if (x >= -29.5 && x <= 29.5 && z >= -24.5 && z <= -13.5) return 8.2;
   }
   return 99;

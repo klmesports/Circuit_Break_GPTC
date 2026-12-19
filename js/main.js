@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, Controls & Lobby Flow
- * KLM Esports | Version 2.3.38 (Fixed walkers array bug in startMission)
+ * KLM Esports | Version 2.3.40 (Added one-time Water Tank hint)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -38,6 +38,7 @@ let season = 1, CHAPTERS = S1, currentChapterIdx = 0;
 let gameRunning = false, inLobby = false, heroName = "default";
 let elapsedSec = 0, penaltyCount = 0, stealthAlert = 0, speedBoostTimer = 0, cctvDisabledTimer = 0, isRaining = false;
 let recordedGhostPath = [], ghostSampleAccum = 0;
+let waterTankHintShown = false;
 let gfxSettings = { quality: "smooth", fps: 60, shadows: "off" };
 let touchModeState = (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || ("ontouchstart" in window)) ? "ON" : "AUTO", wasRunningBeforeSettings = false;
 let dialogueTimeout = null, subtitlesDismissed = false, tipTimer = null;
@@ -187,7 +188,6 @@ function chooseSeason(n) {
   });
 }
 
-
 function openLobby() {
   $("preloader-screen").classList.add("hidden");
   if (!evaluateAuthLock()) return;
@@ -205,6 +205,7 @@ function startMission() {
   $("hud-layer").classList.remove("hidden");
   currentChapterIdx = 0; elapsedSec = 0; penaltyCount = 0; stealthAlert = 0;
   speedBoostTimer = 0; cctvDisabledTimer = 0; recordedGhostPath = []; ghostSampleAccum = 0;
+  waterTankHintShown = false;
   gadgets.squad = 2; gadgets.phone = 1; gadgets.buzzer = 2;
   $("count-squad").textContent = "2"; $("count-phone").textContent = "1"; $("count-buzzer").textContent = "2";
   $("chip-chaya").classList.remove("active");
@@ -531,6 +532,12 @@ function animate(now) {
     if (timerEl && frameCount % 2 === 0) timerEl.textContent = formatTime(elapsedSec);
     if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) $("chip-chaya").classList.remove("active"); }
     if (cctvDisabledTimer > 0) { cctvDisabledTimer -= dt; if (cctvDisabledTimer <= 0) { $("chip-cctv").textContent = "CCTV സജീവം"; $("chip-cctv").classList.remove("active"); } }
+
+    // One-time Water Tank proximity hint
+    if (!waterTankHintShown && Math.hypot(playerState.x - (-36), playerState.z - (-28)) < 6.8) {
+      waterTankHintShown = true;
+      showDialogue("വാട്ടർ ടാങ്ക്", "റൗണ്ടഡ് സ്റ്റെപ്പുകളിലൂടെ വാട്ടർ ടാങ്കിന്റെ മുകളിൽ നടന്നു കയറി, അവിടുന്ന് ബിൽഡിങ്ങിന്റെ മേൽക്കൂരയിലേക്ക് ചാടി കടക്കാം!", 5200);
+    }
 
     ghostSampleAccum += dt;
     if (season === 1 && ghostSampleAccum >= 0.35) {
