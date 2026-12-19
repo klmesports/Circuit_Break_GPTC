@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Anatomical NPCs & FBX/Human Player Controller
- * KLM Esports | Version 2.3.38 (Fixed walkers array guard in syncSeasonCastPositions)
+ * KLM Esports | Version 2.3.39 (Only move NPC to beacon when objective asks to meet them)
  */
 
 let playerChar = null;
@@ -959,7 +959,12 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
   ];
 
   const speakerRaw = (chapterObj && chapterObj.speaker) ? chapterObj.speaker.replace(/\s*\(.*\)/, "").trim() : "";
+  const objectiveRaw = (chapterObj && chapterObj.objective) ? String(chapterObj.objective) : "";
   const target = (chapterObj && chapterObj.target) ? chapterObj.target : null;
+
+  // Only move/spawn a character at the beacon when the chapter objective specifically
+  // instructs the player to meet that character (e.g. "-നെ കാണുക" / "കാണുക" / "meet").
+  const isMeetObjective = /(കാണുക|കണ്ട്|അടുത്ത്|meet)/i.test(objectiveRaw);
 
   const computeBeaconSpot = (t, slotIndex = 0) => {
     const angle = (slotIndex * 1.1) + 0.65;
@@ -1045,17 +1050,20 @@ function syncSeasonCastPositions(seasonNum, chapterObj = null) {
     trail.set(key, spot);
   };
 
+  // Only select an active speaker to move when this objective explicitly says to meet someone
   let activeSquadName = null;
   let activeCastName = null;
   let activeSir = false;
 
-  s1Friends.forEach(({ npc }) => {
-    if (npc && npc.name && matchKey(npc.name)) activeSquadName = npc.name;
-  });
-  Object.keys(cast).forEach((name) => {
-    if (matchKey(name)) activeCastName = name;
-  });
-  if (matchKey("Rafeek Sirajudeen")) activeSir = true;
+  if (isMeetObjective && target) {
+    s1Friends.forEach(({ npc }) => {
+      if (npc && npc.name && matchKey(npc.name)) activeSquadName = npc.name;
+    });
+    Object.keys(cast).forEach((name) => {
+      if (matchKey(name)) activeCastName = name;
+    });
+    if (matchKey("Rafeek Sirajudeen")) activeSir = true;
+  }
 
   s1Friends.forEach(({ npc }, idx) => {
     if (!npc || !npc.root) return;
