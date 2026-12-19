@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Collision, Staircase, Water Tank & Roof Physics
- * KLM Esports | Version 2.3.42
+ * KLM Esports | Version 2.3.43
  */
 
 const colliders = [];
@@ -27,6 +27,47 @@ function resolveHorizontalCollisions(nx, nz, py) {
       else if(min===front) finalZ=c.minZ-radius; else finalZ=c.maxZ+radius;
     }
   }
+
+  // Water tank spiral staircase radial guardrail physics
+  // Keeps the player inside the two parapet walls (rInner=3.38, rOuter=4.92) while climbing.
+  // Opens at the bottom entrance (y < 0.75) and at the top landing bridge (y >= 8.95) so they can enter/exit.
+  const wtCx = -36, wtCz = -28;
+  const wdx = finalX - wtCx, wdz = finalZ - wtCz;
+  const wDist = Math.hypot(wdx, wdz);
+  if (py >= 0.75 && py < 8.95 && wDist >= 3.0 && wDist <= 5.3) {
+    const minR = 3.60; // inner guardrail face + player clearance
+    const maxR = 4.68; // outer guardrail face - player clearance
+    if (wDist < minR) {
+      const s = minR / Math.max(wDist, 0.001);
+      finalX = wtCx + wdx * s;
+      finalZ = wtCz + wdz * s;
+    } else if (wDist > maxR) {
+      const s = maxR / Math.max(wDist, 0.001);
+      finalX = wtCx + wdx * s;
+      finalZ = wtCz + wdz * s;
+    }
+  }
+
+  // Solid block under the main staircase so players cannot squeeze/crawl underneath the steps
+  // Covers x: 17.55..21.25, z: -20.8..-13.5, y: 0..3.0
+  if (py < 2.2) {
+    const sMinX = 17.55, sMaxX = 21.25, sMinZ = -20.8, sMaxZ = -13.5;
+    if (finalX + radius > sMinX && finalX - radius < sMaxX && finalZ + radius > sMinZ && finalZ - radius < sMaxZ) {
+      const progress = Math.max(0, Math.min(1, (-13.6 - finalZ) / 7.2));
+      const stepSurface = progress * 4.4;
+      // Only block if player is actually BELOW the step surface (trying to go under the stairs)
+      if (py + 0.55 < stepSurface - 0.15) {
+        const left = (finalX + radius) - sMinX, right = sMaxX - (finalX - radius);
+        const front = (finalZ + radius) - sMinZ, back = sMaxZ - (finalZ - radius);
+        const min = Math.min(left, right, front, back);
+        if (min === left) finalX = sMinX - radius;
+        else if (min === right) finalX = sMaxX + radius;
+        else if (min === front) finalZ = sMinZ - radius;
+        else finalZ = sMaxZ + radius;
+      }
+    }
+  }
+
   return { x: finalX, z: finalZ };
 }
 
@@ -36,7 +77,7 @@ function getWaterTankFloorY(x, z, currentY) {
   const dx = x - cx, dz = z - cz;
   const dist = Math.hypot(dx, dz);
 
-  // 1. Spiral / rounded staircase around the tank tower (r = 4.15, walkable 3.35..4.95)
+  // 1. Spiral / rounded staircase around the tank tower (r = 4.15, walkable 3.30..5.05)
   // Climbs all the way from y = 0 up to y = 9.45 (top rim of the tank)
   if (dist >= 3.30 && dist <= 5.05) {
     let angle = Math.atan2(dz, dx); // -PI to PI
@@ -78,6 +119,15 @@ function getFloorHeightAt(x, z, currentY) {
   // Check Water Tank (spiral stairs, rim, water surface) first
   const wtY = getWaterTankFloorY(x, z, currentY);
   if (wtY >= 0) return wtY;
+
+  // Middle Building / Portico Roof (center x=0, z=-10.5)
+  // Orange portico box top is at y=6.6 (width 10.4, depth 7.8 -> x: -5.2..5.2, z: -14.4..-6.6)
+  // Pyramid cone roof sits on top from y=6.6 to y=9.0 (radius ~5.37 in axis-aligned box)
+  if (Math.abs(x) <= 5.5 && z >= -14.6 && z <= -6.4 && currentY >= 5.5) {
+    const normDist = Math.max(Math.abs(x) / 5.4, Math.abs(z - (-10.5)) / 5.4);
+    const pyramidY = normDist <= 1 ? (6.6 + (1 - normDist) * 2.4) : 6.6;
+    if (currentY >= pyramidY - 1.15) return pyramidY;
+  }
 
   // Main North Building Roof (sloped terracotta roof centered at x=0, y=8.85, z=-19, size 60 x 12.6, rotX=0.12)
   if (x >= -30.2 && x <= 30.2 && z >= -25.4 && z <= -12.6 && currentY >= 7.2) {
