@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - 3D World, Doors, Windows, Interiors & Foliage
- * KLM Esports | Version 2.3.40 (Sealed wing gaps, fixed door Y alignment, Box Water Tank + Spiral Steps)
+ * KLM Esports | Version 2.3.42 (Water tank spiral r=4.15 + rails to top, under-stair side walls, Canteen & Lab signs)
  */
 
 const TextureCache = {};
@@ -675,31 +675,38 @@ function buildWaterTank(scene, matPillar, matOrange, matPlinth, matWall) {
   waterMesh.position.set(cx, 8.36, cz);
   scene.add(waterMesh);
 
-  // Rounded Spiral Staircase wrapping around the tower (1.5 turns, 36 steps from y=0 to y=7.6)
+  // Rounded Spiral Staircase wrapping outside the pillars (r=4.15, 1.5 turns, 44 steps from y=0 to y=9.45)
   const stepMat = new THREE.MeshStandardMaterial({ color: 0xbcb3a3, roughness: 0.8 });
-  const railMat = new THREE.MeshLambertMaterial({ color: 0x303942 });
-  const totalSteps = 36;
+  const railWallMat = matWall;
+  const totalSteps = 44;
   for (let i = 0; i < totalSteps; i++) {
     const t = i / (totalSteps - 1);
     const angle = t * Math.PI * 3.0; // 1.5 turns starting at east side (angle 0)
-    const r = 3.25;
+    const r = 4.15;
     const sx = cx + Math.cos(angle) * r;
     const sz = cz + Math.sin(angle) * r;
-    const sy = t * 7.6;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.18, 0.72), stepMat);
-    step.position.set(sx, sy - 0.09, sz);
+    const sy = t * 9.45; // Reaches all the way to the top rim of the water tank (y=9.45)
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.22, 0.78), stepMat);
+    step.position.set(sx, sy - 0.11, sz);
     step.rotation.y = -angle;
     step.receiveShadow = true;
     scene.add(step);
 
-    // Outer handrail post every 3rd step
-    if (i % 3 === 0) {
-      const pr = 3.92;
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), railMat);
-      post.position.set(cx + Math.cos(angle) * pr, sy + 0.45, cz + Math.sin(angle) * pr);
-      scene.add(post);
-    }
+    // Parapet / guardrail walls on BOTH sides (inner & outer) to prevent slipping off
+    const rInner = 3.38;
+    const rOuter = 4.92;
+    const wallIn = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 0.82), railWallMat);
+    wallIn.position.set(cx + Math.cos(angle) * rInner, sy + 0.44, cz + Math.sin(angle) * rInner);
+    wallIn.rotation.y = -angle;
+    scene.add(wallIn);
+
+    const wallOut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 0.82), railWallMat);
+    wallOut.position.set(cx + Math.cos(angle) * rOuter, sy + 0.44, cz + Math.sin(angle) * rOuter);
+    wallOut.rotation.y = -angle;
+    scene.add(wallOut);
   }
+  // Top landing bridge connecting final spiral step directly onto the tank rim
+  createMesh(scene, new THREE.BoxGeometry(2.2, 0.22, 1.5), stepMat, cx - 3.35, 9.34, cz, false, true, false);
 
   // Water Tank Label Sign
   const signCanvas = document.createElement("canvas");
@@ -996,8 +1003,45 @@ function buildCampusWorld(scene) {
   railRight.rotation.x = stairSlopeAngle;
   scene.add(railRight);
 
+  // Stepped under-stair side walls (matching matWall) ONLY for the low dead-space portion
+  // Leaves the taller rear/upper under-stair area open and walkable as before.
+  for (let s = 0; s < 9; s++) {
+    const progress = (s + 1) / stepCount;
+    const stepY = progress * 4.4;
+    const stepZ = -13.6 - progress * 7.2;
+    const h = Math.max(0.35, stepY - 0.14);
+    createMesh(scene, new THREE.BoxGeometry(0.24, h, 0.50), matWall, 17.65, h / 2 + 0.16, stepZ, true, true, true);
+    createMesh(scene, new THREE.BoxGeometry(0.24, h, 0.50), matWall, 21.15, h / 2 + 0.16, stepZ, true, true, true);
+  }
+
   addBoxCollider(17.55, 2.8, -17.2, 0.25, 5.6, 7.4);
   addBoxCollider(21.25, 2.8, -17.2, 0.25, 5.6, 7.4);
+
+  // Directional Signboards: Canteen (East) & Lab (West)
+  const makeDirSign = (text, x, z, rotY) => {
+    const sc = document.createElement("canvas");
+    sc.width = 512; sc.height = 128;
+    const ctx = sc.getContext("2d");
+    ctx.fillStyle = "#17120c"; ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = "#e0a030"; ctx.lineWidth = 8; ctx.strokeRect(6, 6, 500, 116);
+    ctx.fillStyle = "#ffd27a"; ctx.font = "bold 34px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, 256, 66);
+    const tex = new THREE.CanvasTexture(sc);
+    tex.encoding = THREE.sRGBEncoding;
+    // Post
+    createMesh(scene, new THREE.BoxGeometry(0.14, 2.5, 0.14), matMetal, x, 1.25, z, true, true, true);
+    // Board
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.8, 0.1),
+      [matWood, matWood, matWood, matWood, new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })]
+    );
+    board.position.set(x, 2.55, z);
+    board.rotation.y = rotY;
+    scene.add(board);
+  };
+  makeDirSign("കാന്റീനിലേക്കുള്ള വഴി →", 16.5, 6.2, 0);
+  makeDirSign("← ലാബിലേക്കുള്ള വഴി", -16.5, 6.2, 0);
 
   [[-6, 3.9, -15.5], [6, 3.9, -15.5], [-25.5, 4.1, 17]].forEach((fc) => {
     const fanGroup = new THREE.Group();

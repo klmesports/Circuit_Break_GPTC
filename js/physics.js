@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Collision, Staircase, Water Tank & Roof Physics
- * KLM Esports | Version 2.3.40
+ * KLM Esports | Version 2.3.42
  */
 
 const colliders = [];
@@ -36,29 +36,27 @@ function getWaterTankFloorY(x, z, currentY) {
   const dx = x - cx, dz = z - cz;
   const dist = Math.hypot(dx, dz);
 
-  // 1. Spiral / rounded staircase around the tank tower (from y=0 up to y=7.6)
-  // Radius between 2.25 and 4.35
-  if (dist >= 2.25 && dist <= 4.35) {
+  // 1. Spiral / rounded staircase around the tank tower (r = 4.15, walkable 3.35..4.95)
+  // Climbs all the way from y = 0 up to y = 9.45 (top rim of the tank)
+  if (dist >= 3.30 && dist <= 5.05) {
     let angle = Math.atan2(dz, dx); // -PI to PI
     if (angle < 0) angle += Math.PI * 2; // 0 to 2*PI
-    // Ramp starts at angle 0 (east side, facing building) and spirals counter-clockwise 1.5 turns (3*PI)
-    // We check both the first turn (0..2PI) and the upper overlapping turn (2PI..3PI)
     const turns = [angle, angle + Math.PI * 2];
     for (let i = 0; i < turns.length; i++) {
       const a = turns[i];
-      if (a <= Math.PI * 3.05) {
+      if (a <= Math.PI * 3.08) {
         const progress = Math.max(0, Math.min(1, a / (Math.PI * 3)));
-        const stepH = progress * 7.6;
-        if (currentY >= stepH - 0.95 && currentY <= stepH + 1.25) {
+        const stepH = progress * 9.45;
+        if (currentY >= stepH - 1.0 && currentY <= stepH + 1.3) {
           return stepH;
         }
       }
     }
   }
 
-  // 2. Top of the Open Box Water Tank (outer box: 5.0m x 5.0m, centered at -36, -28)
+  // 2. Top of the Open Box Water Tank (outer box: 5.2m x 5.2m, centered at -36, -28)
   // Outer rim ledge top is at y = 9.45; inner water surface is at y = 8.45
-  if (Math.abs(dx) <= 2.75 && Math.abs(dz) <= 2.75) {
+  if (Math.abs(dx) <= 2.95 && Math.abs(dz) <= 2.95) {
     const inWaterInterior = Math.abs(dx) < 1.85 && Math.abs(dz) < 1.85;
     if (!inWaterInterior && currentY >= 8.35) {
       return 9.45; // Stand on the outer rim ledge
