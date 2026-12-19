@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - 3D World, Doors, Windows, Interiors & Foliage
- * KLM Esports | Version 2.3.42 (Water tank spiral r=4.15 + rails to top, under-stair side walls, Canteen & Lab signs)
+ * KLM Esports | Version 2.3.44 (Full stepped under-stair side walls matching physics.js + two-sided directional signboards)
  */
 
 const TextureCache = {};
@@ -1003,9 +1003,9 @@ function buildCampusWorld(scene) {
   railRight.rotation.x = stairSlopeAngle;
   scene.add(railRight);
 
-  // Stepped under-stair side walls (matching matWall) ONLY for the low dead-space portion
-  // Leaves the taller rear/upper under-stair area open and walkable as before.
-  for (let s = 0; s < 9; s++) {
+  // Stepped under-stair side walls (matching matWall) covering the FULL blocked span from physics.js
+  // Matches sMinX=17.55, sMaxX=21.25, sMinZ=-20.8, sMaxZ=-13.5 so the wall ends exactly where the physics block ends.
+  for (let s = 0; s < stepCount; s++) {
     const progress = (s + 1) / stepCount;
     const stepY = progress * 4.4;
     const stepZ = -13.6 - progress * 7.2;
@@ -1017,8 +1017,8 @@ function buildCampusWorld(scene) {
   addBoxCollider(17.55, 2.8, -17.2, 0.25, 5.6, 7.4);
   addBoxCollider(21.25, 2.8, -17.2, 0.25, 5.6, 7.4);
 
-  // Directional Signboards: Canteen (East) & Lab (West)
-  const makeDirSign = (text, x, z, rotY) => {
+  // Directional Signboards: Canteen (East) & Lab (West) with separate front/back arrow textures
+  const makeSignTex = (label) => {
     const sc = document.createElement("canvas");
     sc.width = 512; sc.height = 128;
     const ctx = sc.getContext("2d");
@@ -1026,22 +1026,31 @@ function buildCampusWorld(scene) {
     ctx.strokeStyle = "#e0a030"; ctx.lineWidth = 8; ctx.strokeRect(6, 6, 500, 116);
     ctx.fillStyle = "#ffd27a"; ctx.font = "bold 34px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(text, 256, 66);
+    ctx.fillText(label, 256, 66);
     const tex = new THREE.CanvasTexture(sc);
     tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  };
+  const makeDirSign = (frontText, backText, x, z, rotY) => {
+    const frontTex = makeSignTex(frontText);
+    const backTex = makeSignTex(backText);
     // Post
     createMesh(scene, new THREE.BoxGeometry(0.14, 2.5, 0.14), matMetal, x, 1.25, z, true, true, true);
-    // Board
+    // Board: face 4 is +Z (front), face 5 is -Z (back)
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(3.2, 0.8, 0.1),
-      [matWood, matWood, matWood, matWood, new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })]
+      [
+        matWood, matWood, matWood, matWood,
+        new THREE.MeshBasicMaterial({ map: frontTex }),
+        new THREE.MeshBasicMaterial({ map: backTex })
+      ]
     );
     board.position.set(x, 2.55, z);
     board.rotation.y = rotY;
     scene.add(board);
   };
-  makeDirSign("കാന്റീനിലേക്കുള്ള വഴി →", 16.5, 6.2, 0);
-  makeDirSign("← ലാബിലേക്കുള്ള വഴി", -16.5, 6.2, 0);
+  makeDirSign("കാന്റീനിലേക്കുള്ള വഴി →", "← കാന്റീനിലേക്കുള്ള വഴി", 16.5, 6.2, 0);
+  makeDirSign("← ലാബിലേക്കുള്ള വഴി", "ലാബിലേക്കുള്ള വഴി →", -16.5, 6.2, 0);
 
   [[-6, 3.9, -15.5], [6, 3.9, -15.5], [-25.5, 4.1, 17]].forEach((fc) => {
     const fanGroup = new THREE.Group();
