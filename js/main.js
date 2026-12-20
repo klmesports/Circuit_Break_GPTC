@@ -143,11 +143,11 @@ function handleDeviceMotion(e) {
     : (typeof window.orientation === "number" ? window.orientation : 90);
   let rateYaw = 0, ratePitch = 0;
   if (angle === 90 || angle === -270) {
-    rateYaw = (r.beta || 0) * 0.018;
-    ratePitch = (r.gamma || 0) * 0.016;
+    rateYaw = (r.gamma || 0) * 0.018;
+    ratePitch = (r.beta || 0) * 0.016;
   } else if (angle === -90 || angle === 270) {
-    rateYaw = -(r.beta || 0) * 0.018;
-    ratePitch = -(r.gamma || 0) * 0.016;
+    rateYaw = -(r.gamma || 0) * 0.018;
+    ratePitch = -(r.beta || 0) * 0.016;
   } else {
     rateYaw = (r.gamma || 0) * 0.018;
     ratePitch = (r.beta || 0) * 0.016;
@@ -179,11 +179,11 @@ function handleGyroEvent(e) {
       : (typeof window.orientation === "number" ? window.orientation : 90);
     let dYaw = 0, dPitch = 0;
     if (angle === 90 || angle === -270) {
-      dYaw = rawDB * 0.016;
-      dPitch = rawDG * 0.014;
+      dYaw = rawDG * 0.016;
+      dPitch = rawDB * 0.014;
     } else if (angle === -90 || angle === 270) {
-      dYaw = -rawDB * 0.016;
-      dPitch = -rawDG * 0.014;
+      dYaw = -rawDG * 0.016;
+      dPitch = -rawDB * 0.014;
     } else {
       dYaw = rawDG * 0.016;
       dPitch = rawDB * 0.014;
@@ -1048,18 +1048,79 @@ const isInsideIframe = (() => {
 
 const launchParams = new URLSearchParams(window.location.search);
 const isStandaloneLaunch = launchParams.get("standalone") === "1";
-const launchToken = launchParams.get("launchKey") || "";
-const isValidLaunchToken = (launchToken.startsWith("KLM_") && launchToken.length >= 12);
 
-// Check if a player opened the game URL directly (outside iframe & without valid launchKey)
+// Lightweight cipher + Base64 encoding for URL hash payload (never sent to server, immediately wiped from address bar)
+const _KLM_CIPHER_KEY = "KLM_GPTC_SECURE_2026_V2";
+function encodeSecurePayload(obj) {
+  const raw = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(raw);
+  const keyBytes = new TextEncoder().encode(_KLM_CIPHER_KEY);
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    out[i] = bytes[i] ^ keyBytes[i % keyBytes.length];
+  }
+  let bin = "";
+  for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeSecurePayload(token) {
+  try {
+    let b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    const keyBytes = new TextEncoder().encode(_KLM_CIPHER_KEY);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i) ^ keyBytes[i % keyBytes.length];
+    }
+    const raw = new TextDecoder().decode(bytes);
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+let hasValidSecureSession = false;
+(function hydrateSecureLaunch() {
+  const hash = window.location.hash || "";
+  if (hash.startsWith("#klm=")) {
+    const token = hash.slice(5);
+    const data = decodeSecurePayload(token);
+    if (data && data.launchKey && String(data.launchKey).startsWith("KLM_") && data.userId) {
+      playerIdentity.userId = data.userId;
+      playerIdentity.name = data.name || "";
+      playerIdentity.ign = data.ign || "";
+      playerIdentity.isGuest = Boolean(data.isGuest);
+      hasValidSecureSession = true;
+      // Save in sessionStorage for this tab only, then immediately wipe the hash from the URL bar
+      try {
+        sessionStorage.setItem("KLM_ACTIVE_SESSION", token);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (e) {}
+    }
+  } else if (isStandaloneLaunch) {
+    try {
+      const saved = sessionStorage.getItem("KLM_ACTIVE_SESSION");
+      if (saved) {
+        const data = decodeSecurePayload(saved);
+        if (data && data.launchKey && String(data.launchKey).startsWith("KLM_") && data.userId) {
+          playerIdentity.userId = data.userId;
+          playerIdentity.name = data.name || "";
+          playerIdentity.ign = data.ign || "";
+          playerIdentity.isGuest = Boolean(data.isGuest);
+          hasValidSecureSession = true;
+        }
+      }
+    } catch (e) {}
+  }
+})();
+
+// Check if a player opened the game URL directly (outside iframe & without valid encrypted session)
 function checkDirectAccessGuard() {
-  if (!isInsideIframe && !isStandaloneLaunch) {
-    return false;
-  }
-  if (isStandaloneLaunch && !isValidLaunchToken) {
-    return false;
-  }
-  return true;
+  if (isInsideIframe) return true;
+  if (isStandaloneLaunch && hasValidSecureSession) return true;
+  return false;
 }
 
 // Verify login state & direct access immediately on load
@@ -1082,18 +1143,22 @@ function enforceSecurityLock() {
 
 $("btn-launch-game").addEventListener("click", () => {
   sfx.init();
-  // If running inside an iframe, open standalone top-level tab with login data + secure launchKey
+  // If running inside an iframe, open standalone top-level tab with encrypted hash payload (no plain-text userId in URL)
   if (isInsideIframe) {
     if (!evaluateAuthLock()) {
       return; // Require login before launching
     }
+    const payload = {
+      launchKey: "KLM_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      userId: playerIdentity.userId,
+      name: playerIdentity.name,
+      ign: playerIdentity.ign,
+      isGuest: Boolean(playerIdentity.isGuest)
+    };
+    const encoded = encodeSecurePayload(payload);
     const u = new URL(window.location.href);
-    u.searchParams.set("standalone", "1");
-    u.searchParams.set("launchKey", "KLM_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
-    if (playerIdentity.userId) u.searchParams.set("userId", playerIdentity.userId);
-    if (playerIdentity.name) u.searchParams.set("name", playerIdentity.name);
-    if (playerIdentity.ign) u.searchParams.set("ign", playerIdentity.ign);
-    u.searchParams.set("isGuest", String(playerIdentity.isGuest));
+    u.search = "?standalone=1";
+    u.hash = "klm=" + encoded;
     window.open(u.toString(), "_blank");
     return;
   }
