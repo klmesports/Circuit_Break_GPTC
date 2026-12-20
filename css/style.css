@@ -266,7 +266,6 @@ body.launched #portrait-warning { display: none; }
   width: 58px; height: 58px; border-radius: 50%;
   background: rgba(12,9,6,0.58); border: 1.5px solid rgba(224,160,48,0.62);
   color: var(--gold-bright); display: flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(2px);
 }
 .touch-btn.pressed { background: rgba(224,160,48,0.82); color: #0c0906; }
 .btn-door-sym { border-color: rgba(46,196,182,0.75); color: #2ec4b6; }
