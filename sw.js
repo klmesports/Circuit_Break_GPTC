@@ -1,4 +1,4 @@
-const CACHE_NAME = "klm-gptc-v2.3.44";
+const CACHE_NAME = "klm-gptc-v2.3.45";
 const CORE_FILES = [
   "./",
   "./index.html",
