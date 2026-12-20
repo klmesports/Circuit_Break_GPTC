@@ -122,20 +122,72 @@ const playerState = {
 };
 const gadgets = { squad: 2, phone: 1, buzzer: 2 };
 
-// --- Gyroscope Handler ---
+// --- Gyroscope Handler (Dual Engine: DeviceMotion rotationRate + DeviceOrientation fallback) ---
 let gyroListenerAttached = false;
+let motionListenerAttached = false;
+let useMotionGyro = false;
 let lastGyroBeta = null, lastGyroGamma = null;
+let lastMotionTs = 0;
+
+function handleDeviceMotion(e) {
+  if (!userPrefs.gyro.enabled || !gameRunning) { lastMotionTs = 0; return; }
+  const r = e.rotationRate;
+  if (!r || (r.alpha === null && r.beta === null && r.gamma === null)) return;
+  useMotionGyro = true;
+  const now = performance.now();
+  const dt = lastMotionTs ? Math.min((now - lastMotionTs) / 1000, 0.05) : 0.016;
+  lastMotionTs = now;
+  // In landscape mode, tilting phone left/right maps to beta/alpha depending on orientation
+  const angle = (screen.orientation && typeof screen.orientation.angle === "number")
+    ? screen.orientation.angle
+    : (typeof window.orientation === "number" ? window.orientation : 90);
+  let rateYaw = 0, ratePitch = 0;
+  if (angle === 90 || angle === -270) {
+    rateYaw = (r.beta || 0) * 0.018;
+    ratePitch = (r.gamma || 0) * 0.016;
+  } else if (angle === -90 || angle === 270) {
+    rateYaw = -(r.beta || 0) * 0.018;
+    ratePitch = -(r.gamma || 0) * 0.016;
+  } else {
+    rateYaw = (r.gamma || 0) * 0.018;
+    ratePitch = (r.beta || 0) * 0.016;
+  }
+  // Ignore tiny sensor noise/jitter
+  if (Math.abs(rateYaw) < 0.0008 && Math.abs(ratePitch) < 0.0008) return;
+  const sens = (playerState.firstPerson ? userPrefs.sens.fppGyro : userPrefs.sens.tppGyro) / 100;
+  const dYaw = rateYaw * dt * 60 * 0.045 * sens * (userPrefs.gyro.invertX ? -1 : 1);
+  const dPitch = ratePitch * dt * 60 * 0.040 * sens * (userPrefs.gyro.invertY ? -1 : 1);
+  playerState.camYaw -= dYaw;
+  playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + dPitch));
+}
 
 function handleGyroEvent(e) {
-  if (!userPrefs.gyro.enabled || !gameRunning) {
+  if (useMotionGyro || !userPrefs.gyro.enabled || !gameRunning) {
     lastGyroBeta = null; lastGyroGamma = null; return;
   }
   const beta = e.beta;
   const gamma = e.gamma;
   if (beta === null || gamma === null) return;
   if (lastGyroBeta !== null && lastGyroGamma !== null) {
-    let dYaw = (gamma - lastGyroGamma) * 0.012;
-    let dPitch = (beta - lastGyroBeta) * 0.010;
+    let rawDB = beta - lastGyroBeta;
+    let rawDG = gamma - lastGyroGamma;
+    // Handle wrap-around jumps
+    if (Math.abs(rawDB) > 45) rawDB = 0;
+    if (Math.abs(rawDG) > 45) rawDG = 0;
+    const angle = (screen.orientation && typeof screen.orientation.angle === "number")
+      ? screen.orientation.angle
+      : (typeof window.orientation === "number" ? window.orientation : 90);
+    let dYaw = 0, dPitch = 0;
+    if (angle === 90 || angle === -270) {
+      dYaw = rawDB * 0.016;
+      dPitch = rawDG * 0.014;
+    } else if (angle === -90 || angle === 270) {
+      dYaw = -rawDB * 0.016;
+      dPitch = -rawDG * 0.014;
+    } else {
+      dYaw = rawDG * 0.016;
+      dPitch = rawDB * 0.014;
+    }
     const sens = (playerState.firstPerson ? userPrefs.sens.fppGyro : userPrefs.sens.tppGyro) / 100;
     dYaw *= sens * (userPrefs.gyro.invertX ? -1 : 1);
     dPitch *= sens * (userPrefs.gyro.invertY ? -1 : 1);
@@ -148,6 +200,7 @@ function handleGyroEvent(e) {
 
 async function setGyroEnabled(enable) {
   if (enable) {
+    // Request iOS 13+ permissions synchronously inside user gesture if required
     if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
       try {
         const res = await DeviceOrientationEvent.requestPermission();
@@ -156,11 +209,14 @@ async function setGyroEnabled(enable) {
           syncSettingsUI();
           return;
         }
-      } catch (e) {
-        userPrefs.gyro.enabled = false;
-        syncSettingsUI();
-        return;
-      }
+      } catch (e) {}
+    }
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      try { await DeviceMotionEvent.requestPermission(); } catch (e) {}
+    }
+    if (!motionListenerAttached && "ondevicemotion" in window) {
+      window.addEventListener("devicemotion", handleDeviceMotion, true);
+      motionListenerAttached = true;
     }
     if (!gyroListenerAttached) {
       window.addEventListener("deviceorientation", handleGyroEvent, true);
@@ -169,7 +225,7 @@ async function setGyroEnabled(enable) {
     userPrefs.gyro.enabled = true;
   } else {
     userPrefs.gyro.enabled = false;
-    lastGyroBeta = null; lastGyroGamma = null;
+    lastGyroBeta = null; lastGyroGamma = null; lastMotionTs = 0;
   }
   saveUserPrefs();
   syncSettingsUI();
@@ -217,7 +273,7 @@ function applyMood() {
   scene.fog.density = isRaining ? (gfxSettings.quality === 'smooth' ? .011 : .0088) : (season === 5 ? .0072 : .0058);
   sunLight.color.set(sun); sunLight.intensity = power * (isRaining ? .68 : 1);
   hemiLight.color.set(top); hemiLight.groundColor.set(0x35483e); hemiLight.intensity = isRaining ? .62 : .9;
-  renderer.shadowMap.needsUpdate = true;
+  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
 }
 
 function applyGraphicsSettings() {
@@ -770,8 +826,13 @@ $("tbtn-door").addEventListener("touchstart", (e) => { if (document.body.classLi
 
 const camVec = new THREE.Vector3();
 let lastTime = performance.now(), fpsFrames = 0, fpsLast = performance.now(), frameCount = 0;
+let lastRenderTime = 0;
 function animate(now) {
   requestAnimationFrame(animate);
+  const targetFps = Math.max(30, Number(gfxSettings.fps || 60));
+  const minFrameMs = targetFps >= 120 ? 0 : (1000 / targetFps) - 1;
+  if (minFrameMs > 0 && now - lastRenderTime < minFrameMs) return;
+  lastRenderTime = now;
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now; frameCount++; fpsFrames++;
   if (now - fpsLast >= 750) {
@@ -920,7 +981,7 @@ function animate(now) {
     if (typeof updateRainVisuals === "function") updateRainVisuals(isRaining, now * .001);
     if (Math.hypot(playerState.x - CHAPTERS[currentChapterIdx].target.x, playerState.z - CHAPTERS[currentChapterIdx].target.z) < 2.2) triggerInteraction();
     if (missionBeacon) missionBeacon.rotation.y += 1.8 * dt;
-    if (frameCount % 4 === 0) drawRadar();
+    if (frameCount % 8 === 0) drawRadar();
 
     if (playerState.firstPerson) {
       camera.position.set(playerState.x, playerState.y + (playerState.isCrouching ? 1.15 : 1.62), playerState.z);
@@ -980,8 +1041,64 @@ async function bootAfterLaunch() {
   setTimeout(() => { openLobby(); requestAnimationFrame(animate); }, 350);
 }
 
+// --- Secure Standalone Launch Guard (Block direct URL access, require launch from iframe) ---
+const isInsideIframe = (() => {
+  try { return window.self !== window.top; } catch (e) { return true; }
+})();
+
+const launchParams = new URLSearchParams(window.location.search);
+const isStandaloneLaunch = launchParams.get("standalone") === "1";
+const launchToken = launchParams.get("launchKey") || "";
+const isValidLaunchToken = (launchToken.startsWith("KLM_") && launchToken.length >= 12);
+
+// Check if a player opened the game URL directly (outside iframe & without valid launchKey)
+function checkDirectAccessGuard() {
+  if (!isInsideIframe && !isStandaloneLaunch) {
+    return false;
+  }
+  if (isStandaloneLaunch && !isValidLaunchToken) {
+    return false;
+  }
+  return true;
+}
+
+// Verify login state & direct access immediately on load
+function enforceSecurityLock() {
+  const lockEl = $("guest-lock-screen");
+  const launchEl = $("launch-screen");
+  if (!checkDirectAccessGuard()) {
+    if (launchEl) launchEl.classList.add("hidden");
+    if (lockEl) {
+      lockEl.classList.remove("hidden");
+      const title = lockEl.querySelector(".game-title");
+      const msg = lockEl.querySelector("p");
+      if (title) title.textContent = "LOGIN TO KLM ESPORTS";
+      if (msg) msg.innerHTML = "ഈ ഗെയിം കളിക്കുന്നതിന് <b>KLM Esports</b>-ൽ ലോഗിൻ ചെയ്യേണ്ടതുണ്ട്.<br>ദയവായി <b>KLM Esports</b> വെബ്സൈറ്റിൽ ലോഗിൻ ചെയ്ത് <b>LAUNCH</b> ബട്ടൺ അമർത്തി പ്രവേശിക്കുക.";
+    }
+    return false;
+  }
+  return true;
+}
+
 $("btn-launch-game").addEventListener("click", () => {
   sfx.init();
+  // If running inside an iframe, open standalone top-level tab with login data + secure launchKey
+  if (isInsideIframe) {
+    if (!evaluateAuthLock()) {
+      return; // Require login before launching
+    }
+    const u = new URL(window.location.href);
+    u.searchParams.set("standalone", "1");
+    u.searchParams.set("launchKey", "KLM_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    if (playerIdentity.userId) u.searchParams.set("userId", playerIdentity.userId);
+    if (playerIdentity.name) u.searchParams.set("name", playerIdentity.name);
+    if (playerIdentity.ign) u.searchParams.set("ign", playerIdentity.ign);
+    u.searchParams.set("isGuest", String(playerIdentity.isGuest));
+    window.open(u.toString(), "_blank");
+    return;
+  }
+  // If already in standalone tab, verify security lock & login before booting
+  if (!enforceSecurityLock() || !evaluateAuthLock()) return;
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (req) Promise.resolve(req.call(el)).then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); }).catch(() => {});
@@ -995,5 +1112,8 @@ window.addEventListener("resize", () => {
 });
 
 window.addEventListener("DOMContentLoaded", () => {
-  try { updateTouchVisibility(); } catch (e) {}
+  try {
+    enforceSecurityLock();
+    updateTouchVisibility();
+  } catch (e) {}
 });
