@@ -129,7 +129,31 @@ let useMotionGyro = false;
 let lastGyroBeta = null, lastGyroGamma = null;
 let lastMotionTs = 0;
 
+// --- Native Android Hardware Gyroscope Bridge (100Hz-400Hz from Kotlin SensorManager) ---
+let usingNativeGyro = false;
+window.onNativeGyro = function(rateX, rateY, angle) {
+  if (!userPrefs.gyro.enabled || !gameRunning) return;
+  usingNativeGyro = true;
+  const dt = 0.01; // ~100Hz nominal step (normalized by Android bridge if needed)
+  let rYaw = 0, rPitch = 0;
+  if (angle === 90 || angle === -270) {
+    rYaw = rateY;
+    rPitch = rateX;
+  } else if (angle === -90 || angle === 270) {
+    rYaw = -rateY;
+    rPitch = -rateX;
+  } else {
+    rYaw = rateX;
+    rPitch = rateY;
+  }
+  const sensX = (playerState.firstPerson ? (userPrefs.sens.fppGyroX ?? 150) : (userPrefs.sens.tppGyroX ?? 150)) / 100;
+  const sensY = (playerState.firstPerson ? (userPrefs.sens.fppGyroY ?? 120) : (userPrefs.sens.tppGyroY ?? 120)) / 100;
+  playerState.camYaw -= rYaw * dt * 1.15 * sensX * (userPrefs.gyro.invertX ? -1 : 1);
+  playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + rPitch * dt * 1.0 * sensY * (userPrefs.gyro.invertY ? -1 : 1)));
+};
+
 function handleDeviceMotion(e) {
+  if (usingNativeGyro) return;
   if (!userPrefs.gyro.enabled || !gameRunning) { lastMotionTs = 0; return; }
   const r = e.rotationRate;
   if (!r || (r.alpha === null && r.beta === null && r.gamma === null)) return;
@@ -164,6 +188,7 @@ function handleDeviceMotion(e) {
 }
 
 function handleGyroEvent(e) {
+  if (usingNativeGyro) return;
   if (useMotionGyro || !userPrefs.gyro.enabled || !gameRunning) {
     lastGyroBeta = null; lastGyroGamma = null; return;
   }
