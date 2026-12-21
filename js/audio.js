@@ -25,6 +25,16 @@ if ("speechSynthesis" in window) {
 function speakMalayalam(text, force = false) {
   lastSpokenText = text;
   if (!voiceEnabled && !force) return;
+
+  // Android KLM ആപ്പിനുള്ളിൽ ആണെങ്കിൽ നേറ്റീവ് TTS ഉപയോഗിക്കും
+  if (window.AndroidTTS && typeof window.AndroidTTS.speak === "function") {
+    try {
+      window.AndroidTTS.speak(String(text));
+    } catch (e) {}
+    return;
+  }
+
+  // വെബ് ബ്രൗസറുകളിൽ (Chrome/Safari) പഴയതുപോലെ തന്നെ പ്രവർത്തിക്കും
   if (!("speechSynthesis" in window)) return;
   try {
     window.speechSynthesis.cancel();
