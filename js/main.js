@@ -50,7 +50,7 @@ let userPrefs = {
   voice: true,
   touchMode: (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || ("ontouchstart" in window)) ? "ON" : "AUTO",
   gyro: { enabled: false, invertX: false, invertY: false },
-  sens: { tppCam: 100, fppCam: 100, tppGyro: 120, fppGyro: 120, sprintSens: 65 },
+  sens: { tppCam: 100, fppCam: 100, tppGyroX: 150, tppGyroY: 120, fppGyroX: 150, fppGyroY: 120, sprintSens: 65 },
   hudLayout: JSON.parse(JSON.stringify(DEFAULT_HUD_LAYOUT))
 };
 
@@ -152,11 +152,13 @@ function handleDeviceMotion(e) {
     rateYaw = (r.gamma || 0) * 0.018;
     ratePitch = (r.beta || 0) * 0.016;
   }
-  // Ignore tiny sensor noise/jitter
-  if (Math.abs(rateYaw) < 0.0008 && Math.abs(ratePitch) < 0.0008) return;
-  const sens = (playerState.firstPerson ? userPrefs.sens.fppGyro : userPrefs.sens.tppGyro) / 100;
-  const dYaw = rateYaw * dt * 60 * 0.045 * sens * (userPrefs.gyro.invertX ? -1 : 1);
-  const dPitch = ratePitch * dt * 60 * 0.040 * sens * (userPrefs.gyro.invertY ? -1 : 1);
+  // Minimal deadzone to eliminate jitter without causing input delay
+  if (Math.abs(rateYaw) < 0.00015 && Math.abs(ratePitch) < 0.00015) return;
+  const DEG2RAD = Math.PI / 180;
+  const sensX = (playerState.firstPerson ? (userPrefs.sens.fppGyroX ?? 150) : (userPrefs.sens.tppGyroX ?? 150)) / 100;
+  const sensY = (playerState.firstPerson ? (userPrefs.sens.fppGyroY ?? 120) : (userPrefs.sens.tppGyroY ?? 120)) / 100;
+  const dYaw = (rateYaw / 0.018) * DEG2RAD * dt * 1.15 * sensX * (userPrefs.gyro.invertX ? -1 : 1);
+  const dPitch = (ratePitch / 0.016) * DEG2RAD * dt * 1.0 * sensY * (userPrefs.gyro.invertY ? -1 : 1);
   playerState.camYaw -= dYaw;
   playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + dPitch));
 }
@@ -188,9 +190,10 @@ function handleGyroEvent(e) {
       dYaw = rawDG * 0.016;
       dPitch = rawDB * 0.014;
     }
-    const sens = (playerState.firstPerson ? userPrefs.sens.fppGyro : userPrefs.sens.tppGyro) / 100;
-    dYaw *= sens * (userPrefs.gyro.invertX ? -1 : 1);
-    dPitch *= sens * (userPrefs.gyro.invertY ? -1 : 1);
+    const sensX = (playerState.firstPerson ? (userPrefs.sens.fppGyroX ?? 150) : (userPrefs.sens.tppGyroX ?? 150)) / 100;
+    const sensY = (playerState.firstPerson ? (userPrefs.sens.fppGyroY ?? 120) : (userPrefs.sens.tppGyroY ?? 120)) / 100;
+    dYaw *= sensX * (userPrefs.gyro.invertX ? -1 : 1);
+    dPitch *= sensY * (userPrefs.gyro.invertY ? -1 : 1);
     playerState.camYaw -= dYaw;
     playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + dPitch));
   }
@@ -342,8 +345,10 @@ function syncSettingsUI() {
     ["sprintSens", "range-sprint-sens", "val-sprint-sens"],
     ["tppCam", "range-tpp-cam", "val-tpp-cam"],
     ["fppCam", "range-fpp-cam", "val-fpp-cam"],
-    ["tppGyro", "range-tpp-gyro", "val-tpp-gyro"],
-    ["fppGyro", "range-fpp-gyro", "val-fpp-gyro"]
+    ["tppGyroX", "range-tpp-gyro-x", "val-tpp-gyro-x"],
+    ["tppGyroY", "range-tpp-gyro-y", "val-tpp-gyro-y"],
+    ["fppGyroX", "range-fpp-gyro-x", "val-fpp-gyro-x"],
+    ["fppGyroY", "range-fpp-gyro-y", "val-fpp-gyro-y"]
   ];
   map.forEach(([key, rangeId, valId]) => {
     if ($(rangeId)) $(rangeId).value = userPrefs.sens[key];
@@ -763,8 +768,10 @@ const sensBindings = [
   ["sprintSens", "range-sprint-sens", "val-sprint-sens", 20, 100],
   ["tppCam", "range-tpp-cam", "val-tpp-cam", 20, 250],
   ["fppCam", "range-fpp-cam", "val-fpp-cam", 20, 250],
-  ["tppGyro", "range-tpp-gyro", "val-tpp-gyro", 10, 300],
-  ["fppGyro", "range-fpp-gyro", "val-fpp-gyro", 10, 300]
+  ["tppGyroX", "range-tpp-gyro-x", "val-tpp-gyro-x", 10, 400],
+  ["tppGyroY", "range-tpp-gyro-y", "val-tpp-gyro-y", 10, 400],
+  ["fppGyroX", "range-fpp-gyro-x", "val-fpp-gyro-x", 10, 400],
+  ["fppGyroY", "range-fpp-gyro-y", "val-fpp-gyro-y", 10, 400]
 ];
 sensBindings.forEach(([key, rangeId, valId]) => {
   const el = $(rangeId);
@@ -990,7 +997,7 @@ function animate(now) {
       const dist = playerState.isCrouching ? 4.8 : 5.4;
       const safe = resolveCameraCollision(playerState.x, playerState.y + 1.35, playerState.z, playerState.x + Math.sin(playerState.camYaw) * dist, playerState.y + 2.35 + playerState.camPitch * 3.8, playerState.z + Math.cos(playerState.camYaw) * dist, playerState.y);
       camVec.set(safe.x, safe.y, safe.z);
-      camera.position.lerp(camVec, 0.22);
+      camera.position.lerp(camVec, userPrefs.gyro.enabled ? 0.85 : 0.28);
       camera.lookAt(playerState.x, playerState.y + 1.35, playerState.z);
     }
   }
