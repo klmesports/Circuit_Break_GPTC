@@ -1,9 +1,9 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Configuration & Story Data
- * KLM Esports | Version 2.3.0
+ * KLM Esports | Version 2.3.1 (Updated RESOURCE_MANIFEST to match actual FBX files)
  */
 
-const ASSET_VERSION = "v2.3.0";
+const ASSET_VERSION = "v2.3.1";
 const CACHE_NAME = "klm-gptc-" + ASSET_VERSION;
 const RESOURCE_CACHE_NAME = "klm-gptc-resources-" + ASSET_VERSION;
 
@@ -16,11 +16,12 @@ const ALLOWED_ORIGINS = [
 
 const RESOURCE_MANIFEST = [
   { url: "./models/student.fbx", label: "Student 3D Model", sizeMB: 7.2 },
-  { url: "./models/sir.fbx", label: "Male Faculty 3D Model", sizeMB: 6.5 },
-  { url: "./models/madam.fbx", label: "Female Faculty 3D Model", sizeMB: 6.5 },
-  { url: "./models/idle.fbx", label: "Idle Animation", sizeMB: 0.45 },
-  { url: "./models/walk.fbx", label: "Walk Animation", sizeMB: 0.40 },
-  { url: "./models/run.fbx", label: "Run Animation", sizeMB: 0.35 }
+  { url: "./models/Unarmed Idle 01.fbx", label: "Idle Animation", sizeMB: 7.9 },
+  { url: "./models/Walking.fbx", label: "Walk Animation", sizeMB: 7.1 },
+  { url: "./models/Running (1).fbx", label: "Run Animation", sizeMB: 7.0 },
+  { url: "./models/Jumping.fbx", label: "Jump Animation", sizeMB: 7.2 },
+  { url: "./models/Crouching Idle.fbx", label: "Crouch Idle Animation", sizeMB: 7.2 },
+  { url: "./models/Crouched Walking (1).fbx", label: "Crouch Walk Animation", sizeMB: 7.1 }
 ];
 
 const LOADING_TIPS = [

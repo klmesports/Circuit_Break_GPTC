@@ -1,6 +1,6 @@
 /**
  * CIRCUIT BREAK: GPTC PUNALUR - Main Engine, Loop, BGMI-Style Settings, Gyro, HUD Editor & Separate Prefs Storage
- * KLM Esports | Version 2.3.45
+ * KLM Esports | Version 2.3.46 (Gyro accumulator fix + removed runtime setPixelRatio stutter)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -122,19 +122,21 @@ const playerState = {
 };
 const gadgets = { squad: 2, phone: 1, buzzer: 2 };
 
-// --- Gyroscope Handler (Dual Engine: DeviceMotion rotationRate + DeviceOrientation fallback) ---
+// --- Optimized Gyroscope Accumulator (Prevents high-frequency event stutter) ---
 let gyroListenerAttached = false;
 let motionListenerAttached = false;
 let useMotionGyro = false;
 let lastGyroBeta = null, lastGyroGamma = null;
 let lastMotionTs = 0;
+let pendingGyroYaw = 0;
+let pendingGyroPitch = 0;
 
 // --- Native Android Hardware Gyroscope Bridge (100Hz-400Hz from Kotlin SensorManager) ---
 let usingNativeGyro = false;
 window.onNativeGyro = function(rateX, rateY, angle) {
   if (!userPrefs.gyro.enabled || !gameRunning) return;
   usingNativeGyro = true;
-  const dt = 0.01; // ~100Hz nominal step (normalized by Android bridge if needed)
+  const dt = 0.01;
   let rYaw = 0, rPitch = 0;
   if (angle === 90 || angle === -270) {
     rYaw = rateY;
@@ -148,8 +150,8 @@ window.onNativeGyro = function(rateX, rateY, angle) {
   }
   const sensX = (playerState.firstPerson ? (userPrefs.sens.fppGyroX ?? 150) : (userPrefs.sens.tppGyroX ?? 150)) / 100;
   const sensY = (playerState.firstPerson ? (userPrefs.sens.fppGyroY ?? 120) : (userPrefs.sens.tppGyroY ?? 120)) / 100;
-  playerState.camYaw -= rYaw * dt * 1.15 * sensX * (userPrefs.gyro.invertX ? -1 : 1);
-  playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + rPitch * dt * 1.0 * sensY * (userPrefs.gyro.invertY ? -1 : 1)));
+  pendingGyroYaw -= rYaw * dt * 1.15 * sensX * (userPrefs.gyro.invertX ? -1 : 1);
+  pendingGyroPitch += rPitch * dt * 1.0 * sensY * (userPrefs.gyro.invertY ? -1 : 1);
 };
 
 function handleDeviceMotion(e) {
@@ -161,7 +163,6 @@ function handleDeviceMotion(e) {
   const now = performance.now();
   const dt = lastMotionTs ? Math.min((now - lastMotionTs) / 1000, 0.05) : 0.016;
   lastMotionTs = now;
-  // In landscape mode, tilting phone left/right maps to beta/alpha depending on orientation
   const angle = (screen.orientation && typeof screen.orientation.angle === "number")
     ? screen.orientation.angle
     : (typeof window.orientation === "number" ? window.orientation : 90);
@@ -176,15 +177,14 @@ function handleDeviceMotion(e) {
     rateYaw = (r.gamma || 0) * 0.018;
     ratePitch = (r.beta || 0) * 0.016;
   }
-  // Minimal deadzone to eliminate jitter without causing input delay
   if (Math.abs(rateYaw) < 0.00015 && Math.abs(ratePitch) < 0.00015) return;
   const DEG2RAD = Math.PI / 180;
   const sensX = (playerState.firstPerson ? (userPrefs.sens.fppGyroX ?? 150) : (userPrefs.sens.tppGyroX ?? 150)) / 100;
   const sensY = (playerState.firstPerson ? (userPrefs.sens.fppGyroY ?? 120) : (userPrefs.sens.tppGyroY ?? 120)) / 100;
   const dYaw = (rateYaw / 0.018) * DEG2RAD * dt * 1.15 * sensX * (userPrefs.gyro.invertX ? -1 : 1);
   const dPitch = (ratePitch / 0.016) * DEG2RAD * dt * 1.0 * sensY * (userPrefs.gyro.invertY ? -1 : 1);
-  playerState.camYaw -= dYaw;
-  playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + dPitch));
+  pendingGyroYaw -= dYaw;
+  pendingGyroPitch += dPitch;
 }
 
 function handleGyroEvent(e) {
@@ -198,7 +198,6 @@ function handleGyroEvent(e) {
   if (lastGyroBeta !== null && lastGyroGamma !== null) {
     let rawDB = beta - lastGyroBeta;
     let rawDG = gamma - lastGyroGamma;
-    // Handle wrap-around jumps
     if (Math.abs(rawDB) > 45) rawDB = 0;
     if (Math.abs(rawDG) > 45) rawDG = 0;
     const angle = (screen.orientation && typeof screen.orientation.angle === "number")
@@ -219,8 +218,8 @@ function handleGyroEvent(e) {
     const sensY = (playerState.firstPerson ? (userPrefs.sens.fppGyroY ?? 120) : (userPrefs.sens.tppGyroY ?? 120)) / 100;
     dYaw *= sensX * (userPrefs.gyro.invertX ? -1 : 1);
     dPitch *= sensY * (userPrefs.gyro.invertY ? -1 : 1);
-    playerState.camYaw -= dYaw;
-    playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + dPitch));
+    pendingGyroYaw -= dYaw;
+    pendingGyroPitch += dPitch;
   }
   lastGyroBeta = beta;
   lastGyroGamma = gamma;
@@ -228,7 +227,6 @@ function handleGyroEvent(e) {
 
 async function setGyroEnabled(enable) {
   if (enable) {
-    // Request iOS 13+ permissions synchronously inside user gesture if required
     if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
       try {
         const res = await DeviceOrientationEvent.requestPermission();
@@ -254,6 +252,7 @@ async function setGyroEnabled(enable) {
   } else {
     userPrefs.gyro.enabled = false;
     lastGyroBeta = null; lastGyroGamma = null; lastMotionTs = 0;
+    pendingGyroYaw = 0; pendingGyroPitch = 0;
   }
   saveUserPrefs();
   syncSettingsUI();
@@ -509,7 +508,6 @@ function setChapter(idx) {
   if (typeof syncSeasonCastPositions === "function") syncSeasonCastPositions(season, ch);
 }
 
-// AUTO WEATHER SYNC BUG FIX: Immediately update mood, rain, sky & fog when switching seasons
 function chooseSeason(n) {
   loadTimes();
   if (n > times.length + 1) return;
@@ -555,6 +553,7 @@ function startMission() {
   }
   playerState.x = 0; playerState.y = 0; playerState.z = 14; playerState.vx = 0; playerState.vy = 0; playerState.vz = 0;
   playerState.camYaw = Math.PI; playerState.isCrouching = false; playerState.isGrounded = true;
+  pendingGyroYaw = 0; pendingGyroPitch = 0;
   animatedDoors.forEach((d) => {
     const startOpen = d.label === "Canteen entrance";
     d.open = startOpen; d.target = startOpen ? d.openAngle : 0; d.hinge.rotation.y = startOpen ? d.openAngle : 0;
@@ -788,7 +787,6 @@ document.querySelectorAll("#cam-mode-row .seg-btn").forEach((b) => bindFastTap(b
   if (playerChar) playerChar.root.visible = !playerState.firstPerson;
 }));
 
-// Bind Sensitivity Sliders & +/- Stepper Buttons
 const sensBindings = [
   ["sprintSens", "range-sprint-sens", "val-sprint-sens", 20, 100],
   ["tppCam", "range-tpp-cam", "val-tpp-cam", 20, 250],
@@ -820,7 +818,6 @@ document.querySelectorAll(".step-btn").forEach((b) => {
   });
 });
 
-// Touch Joystick & Camera Drag
 $("joystick-zone").addEventListener("touchstart", (e) => {
   if (document.body.classList.contains("hud-editing")) return;
   e.preventDefault(); joyTouchId = e.changedTouches[0].identifier;
@@ -876,7 +873,7 @@ function animate(now) {
       fpsEl.classList.toggle("fps-low", isLow);
       fpsEl.classList.toggle("fps-good", !isLow);
     }
-    if (gameRunning && fps < 42 && renderer.getPixelRatio() > 0.52) renderer.setPixelRatio(Math.max(0.52, renderer.getPixelRatio() - 0.08));
+    // Removed dynamic runtime renderer.setPixelRatio() resizing to prevent WebGL backbuffer stutter/freezes
     fpsFrames = 0; fpsLast = now;
   }
 
@@ -1015,6 +1012,14 @@ function animate(now) {
     if (missionBeacon) missionBeacon.rotation.y += 1.8 * dt;
     if (frameCount % 8 === 0) drawRadar();
 
+    // --- Apply accumulated gyroscope delta once per frame ---
+    if (userPrefs.gyro.enabled && (pendingGyroYaw !== 0 || pendingGyroPitch !== 0)) {
+      playerState.camYaw += pendingGyroYaw;
+      playerState.camPitch = Math.max(0.05, Math.min(0.85, playerState.camPitch + pendingGyroPitch));
+      pendingGyroYaw = 0;
+      pendingGyroPitch = 0;
+    }
+
     if (playerState.firstPerson) {
       camera.position.set(playerState.x, playerState.y + (playerState.isCrouching ? 1.15 : 1.62), playerState.z);
       camera.lookAt(playerState.x - Math.sin(playerState.camYaw) * 10, camera.position.y - Math.tan(playerState.camPitch) * 6, playerState.z - Math.cos(playerState.camYaw) * 10);
@@ -1073,7 +1078,6 @@ async function bootAfterLaunch() {
   setTimeout(() => { openLobby(); requestAnimationFrame(animate); }, 350);
 }
 
-// --- Secure Standalone Launch Guard (Block direct URL access, require launch from iframe) ---
 const isInsideIframe = (() => {
   try { return window.self !== window.top; } catch (e) { return true; }
 })();
@@ -1081,7 +1085,6 @@ const isInsideIframe = (() => {
 const launchParams = new URLSearchParams(window.location.search);
 const isStandaloneLaunch = launchParams.get("standalone") === "1";
 
-// Lightweight cipher + Base64 encoding for URL hash payload (never sent to server, immediately wiped from address bar)
 const _KLM_CIPHER_KEY = "KLM_GPTC_SECURE_2026_V2";
 function encodeSecurePayload(obj) {
   const raw = JSON.stringify(obj);
@@ -1125,7 +1128,6 @@ let hasValidSecureSession = false;
       playerIdentity.ign = data.ign || "";
       playerIdentity.isGuest = Boolean(data.isGuest);
       hasValidSecureSession = true;
-      // Save in sessionStorage for this tab only, then immediately wipe the hash from the URL bar
       try {
         sessionStorage.setItem("KLM_ACTIVE_SESSION", token);
         history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -1148,14 +1150,12 @@ let hasValidSecureSession = false;
   }
 })();
 
-// Check if a player opened the game URL directly (outside iframe & without valid encrypted session)
 function checkDirectAccessGuard() {
   if (isInsideIframe) return true;
   if (isStandaloneLaunch && hasValidSecureSession) return true;
   return false;
 }
 
-// Verify login state & direct access immediately on load
 function enforceSecurityLock() {
   const lockEl = $("guest-lock-screen");
   const launchEl = $("launch-screen");
@@ -1175,10 +1175,9 @@ function enforceSecurityLock() {
 
 $("btn-launch-game").addEventListener("click", () => {
   sfx.init();
-  // If running inside an iframe, open standalone top-level tab with encrypted hash payload (no plain-text userId in URL)
   if (isInsideIframe) {
     if (!evaluateAuthLock()) {
-      return; // Require login before launching
+      return;
     }
     const payload = {
       launchKey: "KLM_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -1194,7 +1193,6 @@ $("btn-launch-game").addEventListener("click", () => {
     window.open(u.toString(), "_blank");
     return;
   }
-  // If already in standalone tab, verify security lock & login before booting
   if (!enforceSecurityLock() || !evaluateAuthLock()) return;
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
